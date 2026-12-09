@@ -175,39 +175,42 @@ export default {
 
       if (request.method === 'GET' && path === '/api/municipalities/lookup') {
         const city = (url.searchParams.get('city') || '').trim();
+        const district = (url.searchParams.get('district') || '').trim();
         const state = (url.searchParams.get('state') || '').trim();
+        const haystack = `${city} ${district} ${state}`.toLowerCase();
 
-        if (city) {
-          const row = await env.DB.prepare(
-            `SELECT * FROM municipal_authorities WHERE lower(city) = lower(?) AND is_verified = 1 LIMIT 1`
-          )
-            .bind(city)
-            .first();
+        const allRows = await env.DB.prepare(
+          `SELECT * FROM municipal_authorities WHERE is_verified = 1`
+        ).all();
 
-          if (row) {
-            return json({
-              verified: true,
-              authority_name: row.authority_name,
-              official_portal_url: row.official_portal_url,
-              official_email: row.official_email,
-              official_phone: row.official_phone,
-              source_name: row.source_name,
-              last_verified_at: row.last_verified_at,
-            });
-          }
+        const matched = (allRows.results || []).find((r: Record<string, unknown>) => {
+          const dbCity = String(r.city || '').toLowerCase();
+          return dbCity && haystack.includes(dbCity);
+        });
+
+        if (matched) {
+          return json({
+            verified: true,
+            authority_name: matched.authority_name,
+            official_portal_url: matched.official_portal_url,
+            official_email: matched.official_email,
+            official_phone: matched.official_phone,
+            source_name: matched.source_name,
+            last_verified_at: matched.last_verified_at,
+          });
         }
 
-        const label = city || state;
+        const label = city || district || state;
         return json({
           verified: false,
           authority_name: label ? `${label} Municipal Authority` : 'Local Municipal Authority',
-          official_portal_url: null,
+          official_portal_url: 'https://pgportal.gov.in',
           official_email: null,
           official_phone: null,
           source_name: null,
           last_verified_at: null,
           message:
-            'No pre-saved municipal WhatsApp number for this town. Enter your local municipal number below to send directly.',
+            'No pre-saved local municipal WhatsApp number for this town. You can still send via WhatsApp (pick contact), Email, or the National CPGRAMS Portal.',
         });
       }
 

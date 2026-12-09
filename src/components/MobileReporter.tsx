@@ -539,6 +539,30 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
                     Municipal Support / WhatsApp: +{location.officialPhone}
                   </p>
                 )}
+                {!location.officialPhone && location.city && (
+                  <div className="mt-1.5 flex flex-wrap gap-2">
+                    <a
+                      href={`https://www.google.com/search?q=${encodeURIComponent(
+                        `${location.municipalAuthority} official WhatsApp grievance helpline number`
+                      )}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="clay-btn inline-flex min-h-[32px] items-center px-2.5 py-1 text-[11px] font-bold text-[#3E2723]"
+                    >
+                      Find Official Helpline
+                    </a>
+                    {location.officialPortalUrl && (
+                      <a
+                        href={location.officialPortalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="clay-btn inline-flex min-h-[32px] items-center px-2.5 py-1 text-[11px] font-bold text-[#3E2723]"
+                      >
+                        CPGRAMS Portal
+                      </a>
+                    )}
+                  </div>
+                )}
                 {location.authorityNotice && (
                   <p className="mt-1 text-[11px] text-[#6D4C41]">{location.authorityNotice}</p>
                 )}

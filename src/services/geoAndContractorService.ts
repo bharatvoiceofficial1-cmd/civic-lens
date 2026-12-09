@@ -43,10 +43,11 @@ const OFFLINE_MUNICIPAL_FALLBACK: Array<{
 
 export async function lookupVerifiedAuthority(
   city: string,
-  state: string
+  state: string,
+  district = ''
 ): Promise<MunicipalLookupResponse> {
   try {
-    const params = new URLSearchParams({ city, state });
+    const params = new URLSearchParams({ city, district, state });
     const res = await fetch(`${getApiBaseUrl()}/api/municipalities/lookup?${params.toString()}`);
     const contentType = res.headers.get('content-type') || '';
     if (res.ok && contentType.includes('application/json')) {
@@ -56,7 +57,7 @@ export async function lookupVerifiedAuthority(
     // Backend unreachable or standalone APK mode; use local directory fallback
   }
 
-  const haystack = `${city} ${state}`.toLowerCase();
+  const haystack = `${city} ${district} ${state}`.toLowerCase();
   const match = OFFLINE_MUNICIPAL_FALLBACK.find((m) =>
     m.keywords.some((kw) => haystack.includes(kw))
   );
@@ -115,6 +116,7 @@ export async function detectCurrentLocation(): Promise<CivicLocation> {
 
   let address = `GPS ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
   let city = '';
+  let district = '';
   let ward = '';
   let state = '';
 
@@ -132,8 +134,8 @@ export async function detectCurrentLocation(): Promise<CivicLocation> {
         data.address?.city ||
         data.address?.town ||
         data.address?.village ||
-        data.address?.state_district ||
         '';
+      district = data.address?.state_district || data.address?.county || '';
       ward =
         data.address?.suburb ||
         data.address?.neighbourhood ||
@@ -146,7 +148,7 @@ export async function detectCurrentLocation(): Promise<CivicLocation> {
     // Reverse geocoding offline; keep GPS coordinates
   }
 
-  const authority = await lookupVerifiedAuthority(city, state);
+  const authority = await lookupVerifiedAuthority(city, state, district);
 
   return {
     latitude,
