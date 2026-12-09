@@ -263,7 +263,7 @@ export function MobileReporter({
         <section className="clay-card p-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-800">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
                 Step 1 · Photo Evidence
               </span>
               <h2 className="text-lg font-bold text-slate-950">Capture or Upload Issue</h2>
@@ -355,7 +355,7 @@ export function MobileReporter({
         <section className="clay-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-800">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
                 Step 2 · Location & Authority
               </span>
               <h2 className="text-lg font-bold text-slate-950">GPS & Registry Lookup</h2>
@@ -364,7 +364,7 @@ export function MobileReporter({
               type="button"
               onClick={handleDetectGps}
               disabled={locating}
-              className="clay-btn inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-sky-800 disabled:opacity-60"
+              className="clay-btn inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#4E342E] disabled:opacity-60"
             >
               {locating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -403,7 +403,7 @@ export function MobileReporter({
 
           <div className="neu-inset mt-4 space-y-3 p-4 text-xs">
             <div className="flex items-start gap-2.5">
-              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
+              <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#5D3A2E]" />
               <div className="min-w-0">
                 <p className="font-bold text-slate-950">{location.address}</p>
                 <p className="mt-0.5 font-mono text-[11px] text-slate-600">
@@ -457,7 +457,7 @@ export function MobileReporter({
             <button
               type="button"
               onClick={() => setShowManualAuthority((v) => !v)}
-              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-xs font-bold text-sky-800 hover:text-sky-950"
+              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-xs font-bold text-[#5D3A2E] hover:text-[#3E2723]"
             >
               <Pencil className="h-3.5 w-3.5" />
               {showManualAuthority ? 'Hide Authority Override' : 'Edit Municipal Number / Authority'}
@@ -510,7 +510,7 @@ export function MobileReporter({
                 htmlFor="lang-select"
                 className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700"
               >
-                <Globe className="h-3.5 w-3.5 text-sky-700" />
+                <Globe className="h-3.5 w-3.5 text-[#5D3A2E]" />
                 Application Language
               </label>
               <select
@@ -577,7 +577,7 @@ export function MobileReporter({
         <section className="clay-card flex h-full flex-col p-5 sm:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/60 pb-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-800">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
                 Step 3 · AI Triage & Dispatch
               </span>
               <h2 className="text-xl font-bold text-slate-950">

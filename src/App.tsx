@@ -58,19 +58,19 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#E6ECF2] pb-24 text-slate-950 md:pb-10">
+    <div className="min-h-screen bg-[#F6F1EC] pb-24 text-[#2B1D19] md:pb-10">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-white/70 bg-[#E6ECF2]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-[#E5DDD4] bg-[#F6F1EC]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="clay-btn-dark flex h-11 w-11 items-center justify-center text-sky-400">
+            <div className="clay-btn-dark flex h-11 w-11 items-center justify-center text-amber-300">
               <ShieldAlert className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-lg font-bold tracking-tight text-slate-950">
+              <h1 className="font-display text-lg font-bold tracking-tight text-[#2B1D19]">
                 CivicLens AI
               </h1>
-              <p className="text-xs text-slate-600">
+              <p className="text-xs text-[#6D4C41]">
                 Open-Mind Civic Vision · Ward & Contractor Accountability
               </p>
             </div>
@@ -83,8 +83,8 @@ export function App() {
                 onClick={() => setActiveTab('mobile')}
                 className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                   activeTab === 'mobile'
-                    ? 'clay-btn text-slate-950'
-                    : 'text-slate-600 hover:text-slate-950'
+                    ? 'clay-btn text-[#3E2723]'
+                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
                 }`}
               >
                 <Smartphone className="h-3.5 w-3.5" />
@@ -95,8 +95,8 @@ export function App() {
                 onClick={() => setActiveTab('desktop')}
                 className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                   activeTab === 'desktop'
-                    ? 'clay-btn text-slate-950'
-                    : 'text-slate-600 hover:text-slate-950'
+                    ? 'clay-btn text-[#3E2723]'
+                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
                 }`}
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
@@ -107,10 +107,10 @@ export function App() {
             <button
               type="button"
               onClick={() => setIsKeyModalOpen(true)}
-              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-slate-900"
+              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#3E2723]"
               title="Configure Gemini API Key"
             >
-              <KeyRound className="h-3.5 w-3.5 text-sky-700" />
+              <KeyRound className="h-3.5 w-3.5 text-amber-700" />
               <span className="hidden sm:inline">{apiKey ? 'API Connected' : 'Add Gemini Key'}</span>
             </button>
           </div>
@@ -134,7 +134,7 @@ export function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 border-t border-white/80 bg-[#E6ECF2]/95 px-4 py-2.5 backdrop-blur-md md:hidden"
+        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-4 py-2.5 backdrop-blur-md md:hidden"
       >
         <div className="mx-auto grid max-w-md grid-cols-3 gap-2.5">
           <button
@@ -142,8 +142,8 @@ export function App() {
             onClick={() => setActiveTab('mobile')}
             className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition-all ${
               activeTab === 'mobile'
-                ? 'clay-btn text-sky-800'
-                : 'text-slate-600 hover:text-slate-950'
+                ? 'clay-btn text-[#4E342E]'
+                : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
             <Smartphone className="h-4 w-4" />
@@ -154,8 +154,8 @@ export function App() {
             onClick={() => setActiveTab('desktop')}
             className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition-all ${
               activeTab === 'desktop'
-                ? 'clay-btn text-sky-800'
-                : 'text-slate-600 hover:text-slate-950'
+                ? 'clay-btn text-[#4E342E]'
+                : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
             <LayoutDashboard className="h-4 w-4" />
@@ -164,9 +164,9 @@ export function App() {
           <button
             type="button"
             onClick={() => setIsKeyModalOpen(true)}
-            className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold text-slate-600 transition-all hover:text-slate-950"
+            className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold text-[#6D4C41] transition-all hover:text-[#2B1D19]"
           >
-            <KeyRound className="h-4 w-4 text-sky-700" />
+            <KeyRound className="h-4 w-4 text-amber-700" />
             {apiKey ? 'Key Active' : 'AI Key'}
           </button>
         </div>

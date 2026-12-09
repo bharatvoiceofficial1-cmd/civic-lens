@@ -48,10 +48,10 @@ export function DesktopDashboard({ reports, onUpdateStatus }: DesktopDashboardPr
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         <div className="clay-card p-6 md:col-span-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-sky-800">
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
               Citizen Accountability Ledger
             </span>
-            <ShieldAlert className="h-5 w-5 text-sky-700" />
+            <ShieldAlert className="h-5 w-5 text-[#5D3A2E]" />
           </div>
           <div className="mt-4 flex items-baseline gap-3">
             <span className="font-display text-4xl font-bold text-slate-950">{stats.total}</span>
@@ -78,7 +78,7 @@ export function DesktopDashboard({ reports, onUpdateStatus }: DesktopDashboardPr
           <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
             Dispatched
           </span>
-          <p className="mt-3 font-display text-3xl font-bold text-sky-800">{stats.sent}</p>
+          <p className="mt-3 font-display text-3xl font-bold text-[#5D3A2E]">{stats.sent}</p>
           <p className="mt-1 text-xs text-slate-600">Sent via WhatsApp</p>
         </div>
 

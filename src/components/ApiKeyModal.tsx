@@ -23,7 +23,7 @@ export function ApiKeyModal({ isOpen, currentKey, onSave, onClose }: ApiKeyModal
       <div className="clay-card w-full max-w-md p-6">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="neu-inset flex h-11 w-11 items-center justify-center text-sky-700">
+            <div className="neu-inset flex h-11 w-11 items-center justify-center text-[#5D3A2E]">
               <KeyRound className="h-5 w-5" />
             </div>
             <div>

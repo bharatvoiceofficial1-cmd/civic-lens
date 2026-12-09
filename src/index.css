@@ -12,79 +12,79 @@
   }
   body {
     font-family: var(--font-sans);
-    background-color: #e6ecf2;
-    color: #0f172a;
+    background-color: #f6f1ec;
+    color: #2b1d19;
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
 }
 
-/* Claymorphism + Neumorphism Tactile Surfaces */
+/* Warm White + Chocolate Claymorphism & Neumorphism Surfaces */
 .clay-card {
-  background-color: #edf2f7;
+  background-color: #ffffff;
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.9);
   box-shadow:
-    8px 8px 18px rgba(163, 177, 198, 0.55),
-    -8px -8px 18px rgba(255, 255, 255, 0.88),
-    inset 2px 2px 4px rgba(255, 255, 255, 0.7),
-    inset -2px -2px 5px rgba(163, 177, 198, 0.22);
+    8px 8px 20px rgba(92, 64, 51, 0.13),
+    -8px -8px 20px rgba(255, 255, 255, 0.92),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.9),
+    inset -2px -2px 6px rgba(120, 86, 68, 0.08);
 }
 
 .neu-inset {
-  background-color: #e1e8f0;
+  background-color: #f0e8e0;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.6);
   box-shadow:
-    inset 4px 4px 9px rgba(163, 177, 198, 0.55),
-    inset -4px -4px 9px rgba(255, 255, 255, 0.85);
+    inset 4px 4px 9px rgba(120, 86, 68, 0.22),
+    inset -4px -4px 9px rgba(255, 255, 255, 0.9);
 }
 
 .clay-btn {
-  background-color: #edf2f7;
+  background-color: #ffffff;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.8);
+  border: 1px solid rgba(120, 86, 68, 0.14);
   box-shadow:
-    5px 5px 12px rgba(163, 177, 198, 0.55),
-    -5px -5px 12px rgba(255, 255, 255, 0.9),
-    inset 1px 1px 2px rgba(255, 255, 255, 0.8);
+    5px 5px 12px rgba(92, 64, 51, 0.14),
+    -5px -5px 12px rgba(255, 255, 255, 0.95),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.9);
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .clay-btn:hover {
-  background-color: #f3f7fb;
+  background-color: #fdfaf7;
 }
 
 .clay-btn:active {
   transform: translateY(1px);
   box-shadow:
-    inset 3px 3px 7px rgba(163, 177, 198, 0.55),
-    inset -3px -3px 7px rgba(255, 255, 255, 0.85);
+    inset 3px 3px 7px rgba(120, 86, 68, 0.22),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.9);
 }
 
 .clay-btn-primary {
-  background-color: #0369a1;
+  background-color: #5d3a2e;
   color: #ffffff;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.22);
   box-shadow:
-    6px 6px 14px rgba(3, 105, 161, 0.32),
-    -4px -4px 12px rgba(255, 255, 255, 0.85),
-    inset 2px 2px 4px rgba(255, 255, 255, 0.28),
-    inset -2px -2px 5px rgba(2, 62, 95, 0.35);
+    6px 6px 14px rgba(62, 39, 35, 0.3),
+    -4px -4px 12px rgba(255, 255, 255, 0.9),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.24),
+    inset -2px -2px 5px rgba(43, 25, 20, 0.4);
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .clay-btn-primary:hover {
-  background-color: #0284c7;
+  background-color: #4a2d23;
 }
 
 .clay-btn-primary:active {
   transform: translateY(1px);
   box-shadow:
-    inset 3px 3px 8px rgba(2, 62, 95, 0.45),
-    inset -2px -2px 6px rgba(56, 189, 248, 0.25);
+    inset 3px 3px 8px rgba(43, 25, 20, 0.5),
+    inset -2px -2px 6px rgba(161, 114, 96, 0.25);
 }
 
 .clay-btn-whatsapp {
@@ -93,8 +93,8 @@
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   box-shadow:
-    6px 6px 14px rgba(5, 150, 105, 0.3),
-    -4px -4px 12px rgba(255, 255, 255, 0.85),
+    6px 6px 14px rgba(5, 150, 105, 0.28),
+    -4px -4px 12px rgba(255, 255, 255, 0.9),
     inset 2px 2px 4px rgba(255, 255, 255, 0.28),
     inset -2px -2px 5px rgba(4, 120, 87, 0.35);
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
@@ -109,19 +109,19 @@
 }
 
 .clay-btn-dark {
-  background-color: #0f172a;
+  background-color: #3e2723;
   color: #ffffff;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
-    6px 6px 14px rgba(15, 23, 42, 0.28),
-    -4px -4px 12px rgba(255, 255, 255, 0.85),
-    inset 2px 2px 4px rgba(255, 255, 255, 0.14);
+    6px 6px 14px rgba(62, 39, 35, 0.28),
+    -4px -4px 12px rgba(255, 255, 255, 0.9),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.18);
   transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
 
 .clay-btn-dark:hover {
-  background-color: #1e293b;
+  background-color: #2d1b18;
 }
 
 .clay-btn-dark:active {
