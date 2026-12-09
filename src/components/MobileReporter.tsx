@@ -1,7 +1,6 @@
 import {
   AlertTriangle,
   Building2,
-  Camera,
   Check,
   ChevronDown,
   ChevronUp,
@@ -55,7 +54,6 @@ export function MobileReporter({
   onReportCreated,
   onMarkSent,
 }: MobileReporterProps) {
-  const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -102,11 +100,7 @@ export function MobileReporter({
       return;
     }
 
-    if (mode === 'camera') {
-      cameraInputRef.current?.click();
-    } else {
-      galleryInputRef.current?.click();
-    }
+    galleryInputRef.current?.click();
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -286,14 +280,6 @@ export function MobileReporter({
           </div>
 
           <input
-            ref={cameraInputRef}
-            type="file"
-            accept="image/*"
-            capture="environment"
-            onChange={handleFileChange}
-            className="hidden"
-          />
-          <input
             ref={galleryInputRef}
             type="file"
             accept="image/*"
@@ -347,22 +333,14 @@ export function MobileReporter({
               <p className="mt-1 text-xs text-slate-600">
                 Potholes, garbage, broken streetlights, open drains, unclean toilets, or exposed wires.
               </p>
-              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={() => handlePhotoAction('camera')}
-                  className="clay-btn-dark flex min-h-[46px] cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold"
-                >
-                  <Camera className="h-4 w-4" />
-                  Take Photo
-                </button>
+              <div className="mt-4">
                 <button
                   type="button"
                   onClick={() => handlePhotoAction('gallery')}
-                  className="clay-btn flex min-h-[46px] cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-900"
+                  className="clay-btn-primary flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-sm font-bold"
                 >
-                  <ImagePlus className="h-4 w-4 text-sky-700" />
-                  Upload Image
+                  <ImagePlus className="h-4 w-4" />
+                  Upload Photo
                 </button>
               </div>
             </div>

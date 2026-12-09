@@ -11,12 +11,150 @@ interface MunicipalZone {
   roadRecord: RoadContractorRecord | null;
 }
 
+interface CityMunicipalityContact {
+  keywords: string[];
+  municipalCorporation: string;
+  municipalWhatsapp: string;
+}
+
+/**
+ * Directory of Indian Municipal Corporation civic grievance / WhatsApp support numbers.
+ * Matched automatically from live GPS reverse-geocoded city/district/state.
+ */
+const MUNICIPAL_DIRECTORY: CityMunicipalityContact[] = [
+  {
+    keywords: ['ahmedabad', 'ahmadabad'],
+    municipalCorporation: 'Ahmedabad Municipal Corporation (AMC)',
+    municipalWhatsapp: '917567855303',
+  },
+  {
+    keywords: ['surat'],
+    municipalCorporation: 'Surat Municipal Corporation (SMC)',
+    municipalWhatsapp: '919978441100',
+  },
+  {
+    keywords: ['vadodara', 'baroda'],
+    municipalCorporation: 'Vadodara Municipal Corporation (VMC)',
+    municipalWhatsapp: '919913166666',
+  },
+  {
+    keywords: ['rajkot'],
+    municipalCorporation: 'Rajkot Municipal Corporation (RMC)',
+    municipalWhatsapp: '919512202020',
+  },
+  {
+    keywords: ['gandhinagar'],
+    municipalCorporation: 'Gandhinagar Municipal Corporation (GMC)',
+    municipalWhatsapp: '917923220440',
+  },
+  {
+    keywords: ['mumbai', 'bombay'],
+    municipalCorporation: 'Brihanmumbai Municipal Corporation (BMC)',
+    municipalWhatsapp: '918999228999',
+  },
+  {
+    keywords: ['pune'],
+    municipalCorporation: 'Pune Municipal Corporation (PMC)',
+    municipalWhatsapp: '919689900002',
+  },
+  {
+    keywords: ['nagpur'],
+    municipalCorporation: 'Nagpur Municipal Corporation (NMC)',
+    municipalWhatsapp: '918600004747',
+  },
+  {
+    keywords: ['thane'],
+    municipalCorporation: 'Thane Municipal Corporation (TMC)',
+    municipalWhatsapp: '917715900900',
+  },
+  {
+    keywords: ['delhi', 'new delhi'],
+    municipalCorporation: 'Municipal Corporation of Delhi (MCD 311)',
+    municipalWhatsapp: '919643100311',
+  },
+  {
+    keywords: ['bengaluru', 'bangalore'],
+    municipalCorporation: 'Bruhat Bengaluru Mahanagara Palike (BBMP)',
+    municipalWhatsapp: '919480685700',
+  },
+  {
+    keywords: ['chennai', 'madras'],
+    municipalCorporation: 'Greater Chennai Corporation (GCC)',
+    municipalWhatsapp: '919445190000',
+  },
+  {
+    keywords: ['hyderabad'],
+    municipalCorporation: 'Greater Hyderabad Municipal Corporation (GHMC)',
+    municipalWhatsapp: '918125966586',
+  },
+  {
+    keywords: ['kolkata', 'calcutta'],
+    municipalCorporation: 'Kolkata Municipal Corporation (KMC)',
+    municipalWhatsapp: '918335988888',
+  },
+  {
+    keywords: ['jaipur'],
+    municipalCorporation: 'Jaipur Municipal Corporation (JMC)',
+    municipalWhatsapp: '919414065000',
+  },
+  {
+    keywords: ['lucknow'],
+    municipalCorporation: 'Lucknow Municipal Corporation (LMC)',
+    municipalWhatsapp: '919219902911',
+  },
+  {
+    keywords: ['indore'],
+    municipalCorporation: 'Indore Municipal Corporation (IMC 311)',
+    municipalWhatsapp: '917312535555',
+  },
+  {
+    keywords: ['bhopal'],
+    municipalCorporation: 'Bhopal Municipal Corporation (BMC)',
+    municipalWhatsapp: '917552701000',
+  },
+  {
+    keywords: ['chandigarh'],
+    municipalCorporation: 'Municipal Corporation Chandigarh (MCC)',
+    municipalWhatsapp: '919915700018',
+  },
+  {
+    keywords: ['patna'],
+    municipalCorporation: 'Patna Municipal Corporation (PMC)',
+    municipalWhatsapp: '919264447449',
+  },
+];
+
+function lookupMunicipalityByArea(
+  city: string,
+  district: string,
+  state: string
+): { municipalCorporation: string; municipalWhatsapp: string } {
+  const haystack = `${city} ${district} ${state}`.toLowerCase();
+  for (const entry of MUNICIPAL_DIRECTORY) {
+    if (entry.keywords.some((kw) => haystack.includes(kw))) {
+      return {
+        municipalCorporation: entry.municipalCorporation,
+        municipalWhatsapp: entry.municipalWhatsapp,
+      };
+    }
+  }
+
+  const label = city || district || state;
+  return {
+    municipalCorporation: label
+      ? `${label} Municipal Corporation`
+      : 'Local Municipal Corporation',
+    // National Civic / Citizen Grievance Support fallback if local city is not in directory
+    municipalWhatsapp: '919013151515',
+  };
+}
+
 export const PRESET_ZONES: Record<string, MunicipalZone> = {
   ahmedabad_navrangpura: {
     city: 'Ahmedabad',
     ward: 'Navrangpura Ward 14',
     municipalCorporation: 'Ahmedabad Municipal Corporation (AMC)',
-    municipalWhatsapp: '919900011223',
+    municipalWhatsapp: '917567855303',
     defaultAddress: "Near St. Xavier's Cross Road, Navrangpura, Ahmedabad",
     latitude: 23.0365,
     longitude: 72.5611,
@@ -31,7 +169,7 @@ export const PRESET_ZONES: Record<string, MunicipalZone> = {
   },
   bengaluru_indiranagar: {
     city: 'Bengaluru',
-    ward: 'Ward 80 — Hoysala Nagar (Indiranagar)',
+    ward: 'Ward 80, Hoysala Nagar (Indiranagar)',
     municipalCorporation: 'Bruhat Bengaluru Mahanagara Palike (BBMP)',
     municipalWhatsapp: '919480685700',
     defaultAddress: '100 Feet Road, Indiranagar, Bengaluru',
@@ -50,7 +188,7 @@ export const PRESET_ZONES: Record<string, MunicipalZone> = {
     city: 'Mumbai',
     ward: 'H/West Ward (Bandra West)',
     municipalCorporation: 'Brihanmumbai Municipal Corporation (BMC)',
-    municipalWhatsapp: '919920778899',
+    municipalWhatsapp: '918999228999',
     defaultAddress: 'Hill Road, Bandra West, Mumbai',
     latitude: 19.0544,
     longitude: 72.8322,
@@ -63,7 +201,6 @@ function findVerifiedRegistryMatch(lat: number, lng: number, cityHint: string): 
   for (const zone of Object.values(PRESET_ZONES)) {
     const distanceDeg = Math.hypot(lat - zone.latitude, lng - zone.longitude);
     const sameCity = hint && zone.city.toLowerCase() === hint;
-    // Only match if actually within ~2.2km of the registered street/ward
     if (distanceDeg < 0.02 || (sameCity && distanceDeg < 0.05)) {
       return zone;
     }
@@ -88,6 +225,7 @@ export async function detectCurrentLocation(): Promise<CivicLocation> {
 
   let address = `GPS ${latitude.toFixed(5)}, ${longitude.toFixed(5)}`;
   let city = '';
+  let district = '';
   let ward = 'Local Ward';
   let state = '';
 
@@ -105,9 +243,8 @@ export async function detectCurrentLocation(): Promise<CivicLocation> {
         data.address?.city ||
         data.address?.town ||
         data.address?.village ||
-        data.address?.state_district ||
-        data.address?.county ||
         '';
+      district = data.address?.state_district || data.address?.county || '';
       ward =
         data.address?.suburb ||
         data.address?.neighbourhood ||
@@ -134,21 +271,16 @@ export async function detectCurrentLocation(): Promise<CivicLocation> {
     };
   }
 
-  // Honest fallback for live GPS outside the pilot registry: NEVER attach a wrong city's contractor!
-  const derivedMunicipality = city
-    ? `${city} Municipal Corporation`
-    : state
-    ? `${state} Local Municipal Authority`
-    : 'Local Municipal Corporation / Panchayat';
+  const municipalInfo = lookupMunicipalityByArea(city, district, state);
 
   return {
     latitude,
     longitude,
     address,
-    ward: city ? `${ward}, ${city}` : ward,
-    city: city || 'Detected Location',
-    municipalCorporation: derivedMunicipality,
-    municipalWhatsapp: '',
+    ward: city ? `${ward}, ${city}` : district ? `${ward}, ${district}` : ward,
+    city: city || district || 'Detected Location',
+    municipalCorporation: municipalInfo.municipalCorporation,
+    municipalWhatsapp: municipalInfo.municipalWhatsapp,
     roadRecord: null,
   };
 }
