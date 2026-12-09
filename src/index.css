@@ -12,12 +12,120 @@
   }
   body {
     font-family: var(--font-sans);
-    background-color: #f8fafc;
-    color: #020617;
+    background-color: #e6ecf2;
+    color: #0f172a;
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+}
+
+/* Claymorphism + Neumorphism Tactile Surfaces */
+.clay-card {
+  background-color: #edf2f7;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  box-shadow:
+    8px 8px 18px rgba(163, 177, 198, 0.55),
+    -8px -8px 18px rgba(255, 255, 255, 0.88),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.7),
+    inset -2px -2px 5px rgba(163, 177, 198, 0.22);
+}
+
+.neu-inset {
+  background-color: #e1e8f0;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 4px 4px 9px rgba(163, 177, 198, 0.55),
+    inset -4px -4px 9px rgba(255, 255, 255, 0.85);
+}
+
+.clay-btn {
+  background-color: #edf2f7;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.8);
+  box-shadow:
+    5px 5px 12px rgba(163, 177, 198, 0.55),
+    -5px -5px 12px rgba(255, 255, 255, 0.9),
+    inset 1px 1px 2px rgba(255, 255, 255, 0.8);
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.clay-btn:hover {
+  background-color: #f3f7fb;
+}
+
+.clay-btn:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 3px 3px 7px rgba(163, 177, 198, 0.55),
+    inset -3px -3px 7px rgba(255, 255, 255, 0.85);
+}
+
+.clay-btn-primary {
+  background-color: #0369a1;
+  color: #ffffff;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    6px 6px 14px rgba(3, 105, 161, 0.32),
+    -4px -4px 12px rgba(255, 255, 255, 0.85),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.28),
+    inset -2px -2px 5px rgba(2, 62, 95, 0.35);
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.clay-btn-primary:hover {
+  background-color: #0284c7;
+}
+
+.clay-btn-primary:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 3px 3px 8px rgba(2, 62, 95, 0.45),
+    inset -2px -2px 6px rgba(56, 189, 248, 0.25);
+}
+
+.clay-btn-whatsapp {
+  background-color: #059669;
+  color: #ffffff;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  box-shadow:
+    6px 6px 14px rgba(5, 150, 105, 0.3),
+    -4px -4px 12px rgba(255, 255, 255, 0.85),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.28),
+    inset -2px -2px 5px rgba(4, 120, 87, 0.35);
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.clay-btn-whatsapp:hover {
+  background-color: #10b981;
+}
+
+.clay-btn-whatsapp:active {
+  transform: translateY(1px);
+}
+
+.clay-btn-dark {
+  background-color: #0f172a;
+  color: #ffffff;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    6px 6px 14px rgba(15, 23, 42, 0.28),
+    -4px -4px 12px rgba(255, 255, 255, 0.85),
+    inset 2px 2px 4px rgba(255, 255, 255, 0.14);
+  transition: transform 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
+}
+
+.clay-btn-dark:hover {
+  background-color: #1e293b;
+}
+
+.clay-btn-dark:active {
+  transform: translateY(1px);
 }
 
 @media (prefers-reduced-motion: reduce) {

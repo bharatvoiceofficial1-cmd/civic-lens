@@ -29,7 +29,7 @@ import {
 } from '../services/geoAndContractorService';
 import { analyzeCivicPhoto } from '../services/openMindAiService';
 import type { CivicLocation, CivicReport, OpenMindAnalysisResult } from '../types/civic';
-import { processImageFile } from '../utils/imageProcessor';
+import { processImageFile, tryNativePhotoCapture } from '../utils/imageProcessor';
 
 interface MobileReporterProps {
   apiKey: string;
@@ -83,9 +83,34 @@ export function MobileReporter({
   const [activeReportId, setActiveReportId] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
+  const handlePhotoAction = async (mode: 'camera' | 'gallery') => {
+    setImageError(null);
+    try {
+      const nativeResult = await tryNativePhotoCapture(mode);
+      if (nativeResult) {
+        setImagePreview(nativeResult.dataUrl);
+        setImageMimeType(nativeResult.mimeType);
+        setImageFile(null);
+        setAnalysis(null);
+        setAnalysisError(null);
+        return;
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '';
+      if (msg.toLowerCase().includes('cancel')) return;
+      setImageError(msg || 'Could not capture image.');
+      return;
+    }
+
+    if (mode === 'camera') {
+      cameraInputRef.current?.click();
+    } else {
+      galleryInputRef.current?.click();
+    }
+  };
+
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    // Reset input value so picking the same file again still triggers onChange
     e.target.value = '';
     if (!file) return;
 
@@ -188,7 +213,6 @@ export function MobileReporter({
   const handleWhatsAppSend = () => {
     const cleanNumber = location.municipalWhatsapp.replace(/\D/g, '');
     const encoded = encodeURIComponent(editableText);
-    // If no municipal number is on file for a live GPS area, wa.me/?text= lets the user pick a WhatsApp contact
     const url = cleanNumber
       ? `https://wa.me/${cleanNumber}?text=${encoded}`
       : `https://wa.me/?text=${encoded}`;
@@ -233,19 +257,19 @@ export function MobileReporter({
       case 'Medium':
         return 'bg-sky-100 text-sky-900 border-sky-300';
       default:
-        return 'bg-slate-100 text-slate-800 border-slate-300';
+        return 'bg-slate-200 text-slate-800 border-slate-300';
     }
   };
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left Column: 3 Clean Steps */}
-      <div className="space-y-5 lg:col-span-5">
+      {/* Left Column: 3 Claymorphic Steps */}
+      <div className="space-y-6 lg:col-span-5">
         {/* Step 1: Photo Capture */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="clay-card p-5">
           <div className="flex items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-700">
+              <span className="text-xs font-bold uppercase tracking-wider text-sky-800">
                 Step 1 · Photo Evidence
               </span>
               <h2 className="text-lg font-bold text-slate-950">Capture or Upload Issue</h2>
@@ -253,17 +277,14 @@ export function MobileReporter({
             <button
               type="button"
               onClick={onOpenApiKeyModal}
-              className={`min-h-[36px] cursor-pointer rounded-full border px-3 py-1 text-xs font-bold transition-colors ${
-                apiKey
-                  ? 'border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100'
-                  : 'border-slate-300 bg-slate-100 text-slate-700 hover:bg-slate-200'
+              className={`clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold ${
+                apiKey ? 'text-emerald-800' : 'text-slate-700'
               }`}
             >
               {apiKey ? 'Live Gemini' : 'Demo Mode'}
             </button>
           </div>
 
-          {/* Hidden Inputs: one for camera, one for gallery/files */}
           <input
             ref={cameraInputRef}
             type="file"
@@ -281,35 +302,35 @@ export function MobileReporter({
           />
 
           {imageProcessing ? (
-            <div className="mt-4 flex h-52 flex-col items-center justify-center rounded-xl border border-slate-200 bg-slate-50">
+            <div className="neu-inset mt-4 flex h-52 flex-col items-center justify-center">
               <Loader2 className="h-7 w-7 animate-spin text-sky-700" />
               <p className="mt-2 text-sm font-bold text-slate-700">Preparing photo...</p>
             </div>
           ) : imagePreview ? (
             <div className="mt-4 space-y-3">
-              <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-900">
+              <div className="neu-inset overflow-hidden p-2">
                 <img
                   src={imagePreview}
                   alt="Uploaded civic issue preview"
-                  className="block max-h-72 w-full object-contain bg-slate-900"
+                  className="block max-h-72 w-full rounded-xl bg-slate-900 object-contain"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-emerald-700">
+                <span className="text-xs font-bold text-emerald-800">
                   Photo ready for AI inspection
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => galleryInputRef.current?.click()}
-                    className="min-h-[40px] cursor-pointer rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-100"
+                    onClick={() => handlePhotoAction('gallery')}
+                    className="clay-btn min-h-[40px] cursor-pointer px-3 py-1.5 text-xs font-bold text-slate-800"
                   >
                     Change
                   </button>
                   <button
                     type="button"
                     onClick={handleClearImage}
-                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 transition-colors hover:bg-red-100"
+                    className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-bold text-red-700"
                     aria-label="Remove photo"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -319,26 +340,26 @@ export function MobileReporter({
               </div>
             </div>
           ) : (
-            <div className="mt-4 rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 p-5 text-center">
-              <p className="text-sm font-bold text-slate-900">
-                Any public problem—no fixed categories
+            <div className="neu-inset mt-4 p-5 text-center">
+              <p className="text-sm font-bold text-slate-950">
+                Any public problem. No fixed categories.
               </p>
               <p className="mt-1 text-xs text-slate-600">
                 Potholes, garbage, broken streetlights, open drains, unclean toilets, or exposed wires.
               </p>
-              <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <button
                   type="button"
-                  onClick={() => cameraInputRef.current?.click()}
-                  className="flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-bold text-white transition-all hover:bg-slate-800 active:scale-[0.98]"
+                  onClick={() => handlePhotoAction('camera')}
+                  className="clay-btn-dark flex min-h-[46px] cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold"
                 >
                   <Camera className="h-4 w-4" />
                   Take Photo
                 </button>
                 <button
                   type="button"
-                  onClick={() => galleryInputRef.current?.click()}
-                  className="flex min-h-[46px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-bold text-slate-900 transition-all hover:bg-slate-100 active:scale-[0.98]"
+                  onClick={() => handlePhotoAction('gallery')}
+                  className="clay-btn flex min-h-[46px] cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold text-slate-900"
                 >
                   <ImagePlus className="h-4 w-4 text-sky-700" />
                   Upload Image
@@ -353,10 +374,10 @@ export function MobileReporter({
         </section>
 
         {/* Step 2: Location & Honest Contractor Context */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+        <section className="clay-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-700">
+              <span className="text-xs font-bold uppercase tracking-wider text-sky-800">
                 Step 2 · Location & Authority
               </span>
               <h2 className="text-lg font-bold text-slate-950">GPS & Registry Lookup</h2>
@@ -365,7 +386,7 @@ export function MobileReporter({
               type="button"
               onClick={handleDetectGps}
               disabled={locating}
-              className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-xl bg-sky-50 px-3.5 py-2 text-xs font-bold text-sky-800 border border-sky-200 transition-all hover:bg-sky-100 active:scale-[0.98] disabled:opacity-60"
+              className="clay-btn inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-sky-800 disabled:opacity-60"
             >
               {locating ? (
                 <Loader2 className="h-4 w-4 animate-spin" />
@@ -379,7 +400,7 @@ export function MobileReporter({
           <div className="mt-3">
             <label
               htmlFor="zone-select"
-              className="mb-1 block text-xs font-bold text-slate-600"
+              className="mb-1.5 block text-xs font-bold text-slate-700"
             >
               Location Mode
             </label>
@@ -387,11 +408,11 @@ export function MobileReporter({
               id="zone-select"
               value={presetKey}
               onChange={(e) => handlePresetChange(e.target.value)}
-              className="min-h-[44px] w-full cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-sky-700 focus:bg-white"
+              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-sky-700/30"
             >
-              <option value="ahmedabad_navrangpura">Demo: Ahmedabad — Navrangpura (Contractor Found)</option>
-              <option value="bengaluru_indiranagar">Demo: Bengaluru — Indiranagar (Contractor Found)</option>
-              <option value="mumbai_bandra">Demo: Mumbai — Bandra West (No Contractor)</option>
+              <option value="ahmedabad_navrangpura">Demo: Ahmedabad, Navrangpura (Contractor Found)</option>
+              <option value="bengaluru_indiranagar">Demo: Bengaluru, Indiranagar (Contractor Found)</option>
+              <option value="mumbai_bandra">Demo: Mumbai, Bandra West (No Contractor)</option>
               {presetKey === 'custom_gps' && (
                 <option value="custom_gps">Live GPS: {location.ward}</option>
               )}
@@ -402,7 +423,7 @@ export function MobileReporter({
             <p className="mt-2 text-xs font-bold text-amber-800">{locationError}</p>
           )}
 
-          <div className="mt-4 space-y-3 rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs">
+          <div className="neu-inset mt-4 space-y-3 p-4 text-xs">
             <div className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-sky-700" />
               <div className="min-w-0">
@@ -413,26 +434,26 @@ export function MobileReporter({
               </div>
             </div>
 
-            <div className="flex items-start gap-2.5 border-t border-slate-200 pt-2.5">
-              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-600" />
+            <div className="flex items-start gap-2.5 border-t border-slate-300/60 pt-2.5">
+              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-700" />
               <div className="min-w-0 flex-1">
                 <p className="font-bold text-slate-950">{location.municipalCorporation}</p>
                 <p className="font-mono text-[11px] text-slate-600">
                   {location.municipalWhatsapp
                     ? `WhatsApp: +${location.municipalWhatsapp}`
-                    : 'No local WhatsApp number saved — you can pick a contact in WhatsApp or add it below.'}
+                    : 'No local WhatsApp number saved. Pick a recipient in WhatsApp or add below.'}
                 </p>
               </div>
             </div>
 
             {location.roadRecord ? (
-              <div className="rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-bold text-slate-950">
                     {location.roadRecord.contractorName}
                   </span>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                    className={`rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase ${
                       warrantyActive
                         ? 'bg-slate-900 text-white'
                         : 'bg-slate-200 text-slate-800'
@@ -450,7 +471,7 @@ export function MobileReporter({
                 </div>
               </div>
             ) : (
-              <div className="rounded-lg border border-slate-200 bg-white p-3 text-slate-700">
+              <div className="rounded-xl border border-slate-300/70 bg-white/70 p-3 text-slate-700">
                 <strong>Public Contractor Registry:</strong> No verified contractor record is on file for this exact street. The AI will address <strong>{location.municipalCorporation}</strong> directly and request contractor accountability without guessing.
               </div>
             )}
@@ -458,10 +479,10 @@ export function MobileReporter({
             <button
               type="button"
               onClick={() => setShowManualAuthority((v) => !v)}
-              className="inline-flex cursor-pointer items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-900"
+              className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-xs font-bold text-sky-800 hover:text-sky-950"
             >
               <Pencil className="h-3.5 w-3.5" />
-              {showManualAuthority ? 'Hide Authority Override' : 'Edit Municipal Number / Contractor'}
+              {showManualAuthority ? 'Hide Authority Override' : 'Edit Municipal Number / Authority'}
               {showManualAuthority ? (
                 <ChevronUp className="h-3.5 w-3.5" />
               ) : (
@@ -470,7 +491,7 @@ export function MobileReporter({
             </button>
 
             {showManualAuthority && (
-              <div className="space-y-2.5 border-t border-slate-200 pt-2.5">
+              <div className="space-y-2.5 border-t border-slate-300/60 pt-2.5">
                 <div>
                   <label className="mb-1 block text-[11px] font-bold text-slate-700">
                     Municipal Corporation Name
@@ -481,7 +502,7 @@ export function MobileReporter({
                     onChange={(e) =>
                       setLocation((prev) => ({ ...prev, municipalCorporation: e.target.value }))
                     }
-                    className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 outline-none focus:border-sky-700"
+                    className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 outline-none focus:border-sky-700"
                   />
                 </div>
                 <div>
@@ -495,7 +516,7 @@ export function MobileReporter({
                       setLocation((prev) => ({ ...prev, municipalWhatsapp: e.target.value }))
                     }
                     placeholder="919876543210"
-                    className="min-h-[40px] w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-950 outline-none focus:border-sky-700"
+                    className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-950 outline-none focus:border-sky-700"
                   />
                 </div>
               </div>
@@ -504,7 +525,7 @@ export function MobileReporter({
         </section>
 
         {/* Step 3: Language & Analyze */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs space-y-4">
+        <section className="clay-card p-5 space-y-4">
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label
@@ -518,7 +539,7 @@ export function MobileReporter({
                 id="lang-select"
                 value={language}
                 onChange={(e) => setLanguage(e.target.value)}
-                className="min-h-[44px] w-full cursor-pointer rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-sky-700 focus:bg-white"
+                className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-sky-700/30"
               >
                 {LANGUAGES.map((lang) => (
                   <option key={lang} value={lang}>
@@ -540,7 +561,7 @@ export function MobileReporter({
                 value={citizenNote}
                 onChange={(e) => setCitizenNote(e.target.value)}
                 placeholder="e.g., Near primary school"
-                className="min-h-[44px] w-full rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-sky-700 focus:bg-white"
+                className="neu-inset min-h-[44px] w-full px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-sky-700/30"
               />
             </div>
           </div>
@@ -556,7 +577,7 @@ export function MobileReporter({
             type="button"
             onClick={handleAnalyze}
             disabled={analyzing}
-            className="flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-sky-700 px-5 py-3 text-sm font-bold text-white shadow-xs transition-all hover:bg-sky-800 active:scale-[0.98] disabled:opacity-60"
+            className="clay-btn-primary flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 px-5 py-3 text-sm font-bold disabled:opacity-60"
           >
             {analyzing ? (
               <>
@@ -575,10 +596,10 @@ export function MobileReporter({
 
       {/* Right Column: AI Result & WhatsApp Dispatch */}
       <div className="lg:col-span-7">
-        <section className="flex h-full flex-col rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-xs">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 pb-4">
+        <section className="clay-card flex h-full flex-col p-5 sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/60 pb-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-sky-700">
+              <span className="text-xs font-bold uppercase tracking-wider text-sky-800">
                 Step 3 · AI Triage & Dispatch
               </span>
               <h2 className="text-xl font-bold text-slate-950">
@@ -586,7 +607,7 @@ export function MobileReporter({
               </h2>
             </div>
             {analysisMode && (
-              <span className="rounded-full border border-slate-200 bg-slate-100 px-3 py-1 font-mono text-[11px] font-bold text-slate-700">
+              <span className="neu-inset px-3 py-1 font-mono text-[11px] font-bold text-slate-700">
                 {analysisMode === 'live-gemini' ? 'gemini-2.5-flash (Live)' : 'Demo Simulation'}
               </span>
             )}
@@ -594,7 +615,7 @@ export function MobileReporter({
 
           {!analysis ? (
             <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 text-slate-400">
+              <div className="neu-inset flex h-16 w-16 items-center justify-center text-slate-500">
                 <ShieldAlert className="h-7 w-7" />
               </div>
               <h3 className="mt-4 text-base font-bold text-slate-950">
@@ -621,7 +642,7 @@ export function MobileReporter({
             </div>
           ) : (
             <div className="mt-5 flex flex-1 flex-col space-y-5">
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <div className="neu-inset p-4">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
@@ -633,14 +654,14 @@ export function MobileReporter({
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`rounded-full border px-2.5 py-0.5 text-xs font-bold ${severityBadgeColor(
+                      className={`rounded-lg border px-2.5 py-1 text-xs font-bold ${severityBadgeColor(
                         analysis.severity
                       )}`}
                     >
                       {analysis.severity} Severity
                     </span>
                     {analysis.warranty_flag && (
-                      <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-xs font-bold text-white">
+                      <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
                         DLP Warranty Flag
                       </span>
                     )}
@@ -650,7 +671,7 @@ export function MobileReporter({
                   {analysis.issue_description}
                 </p>
                 {analysis.safety_hazard_note && (
-                  <div className="mt-3 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
+                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
                     <span>{analysis.safety_hazard_note}</span>
                   </div>
@@ -668,7 +689,7 @@ export function MobileReporter({
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="inline-flex min-h-[36px] cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 hover:text-slate-950"
+                    className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-slate-800"
                   >
                     {copied ? (
                       <>
@@ -688,7 +709,7 @@ export function MobileReporter({
                   value={editableText}
                   onChange={(e) => setEditableText(e.target.value)}
                   rows={10}
-                  className="w-full flex-1 rounded-xl border border-slate-300 bg-white p-4 text-sm leading-relaxed text-slate-950 outline-none transition-all focus:border-sky-700 focus:ring-2 focus:ring-sky-700/20"
+                  className="neu-inset w-full flex-1 p-4 text-sm leading-relaxed text-slate-950 outline-none focus:ring-2 focus:ring-sky-700/30"
                 />
               </div>
 
@@ -696,7 +717,7 @@ export function MobileReporter({
                 <button
                   type="button"
                   onClick={handleWhatsAppSend}
-                  className="flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 rounded-xl bg-emerald-600 px-5 py-3 text-sm font-bold text-white shadow-xs transition-all hover:bg-emerald-700 active:scale-[0.98]"
+                  className="clay-btn-whatsapp flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3 text-sm font-bold"
                 >
                   <Send className="h-4 w-4" />
                   {location.municipalWhatsapp
@@ -708,7 +729,7 @@ export function MobileReporter({
                   <button
                     type="button"
                     onClick={handleNativeShare}
-                    className="inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm font-bold text-slate-900 transition-all hover:bg-slate-100 active:scale-[0.98]"
+                    className="clay-btn inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-slate-900"
                   >
                     <Share2 className="h-4 w-4" />
                     Share Photo + Text
