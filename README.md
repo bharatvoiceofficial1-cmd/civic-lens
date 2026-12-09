@@ -1,32 +1,35 @@
-# React + TypeScript + Vite
+# CivicLens AI (`com.civiclens.ai`)
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+A civic accountability platform built with **React + TypeScript + Tailwind CSS + Capacitor (Android)** and an **Express + SQLite** backend.
 
-Currently, two official plugins are available:
+## Download Latest Android APK
+Every push to `main` automatically compiles and publishes the latest Android APK via GitHub Actions:
+- **Latest Release:** [Releases → `latest-apk`](https://github.com/bharatvoiceofficial1-cmd/civic-lens/releases/tag/latest-apk)
+- **PR / Branch Builds:** Available under the **Actions** tab as the `CivicLens-AI-debug-apk` artifact.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Local Development
 
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+### 1. Install Dependencies
+```bash
+npm install
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+### 2. Configure & Start Backend
+```bash
+cp server/.env.example server/.env
+# Add your GEMINI_API_KEY inside server/.env
+npm run server
+```
+The backend runs on `http://localhost:4000`. See [server/README.md](server/README.md) for API endpoints and database schema.
+
+### 3. Start Frontend
+```bash
+npm run dev
+```
+
+### 4. Build Android APK Locally
+```bash
+npm run build
+npx cap sync android
+cd android && ./gradlew assembleDebug
+```
