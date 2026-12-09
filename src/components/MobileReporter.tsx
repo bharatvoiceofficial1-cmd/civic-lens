@@ -534,10 +534,43 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
                     {location.authorityVerified ? 'Verified Registry' : 'Unverified'}
                   </span>
                 </div>
-                {location.officialPhone && (
-                  <p className="mt-1 font-mono text-[11px] font-bold text-emerald-800">
-                    Municipal Support / WhatsApp: +{location.officialPhone}
-                  </p>
+                {(manualRecipientPhone || location.officialPhone) && (
+                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
+                    <div>
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                        Municipal Support / WhatsApp
+                      </p>
+                      <p className="font-mono text-xs font-bold text-emerald-950">
+                        +{(manualRecipientPhone || location.officialPhone || '').replace(/\D/g, '')}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const num = `+${(manualRecipientPhone || location.officialPhone || '').replace(/\D/g, '')}`;
+                          await navigator.clipboard.writeText(num);
+                          setCopied(true);
+                          setTimeout(() => setCopied(false), 1800);
+                        }}
+                        className="clay-btn inline-flex min-h-[34px] cursor-pointer items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-[#3E2723]"
+                        title="Copy municipal number"
+                      >
+                        <Copy className="h-3 w-3" />
+                        Copy
+                      </button>
+                      <a
+                        href={`https://wa.me/${(manualRecipientPhone || location.officialPhone || '').replace(/\D/g, '')}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="clay-btn-whatsapp inline-flex min-h-[34px] items-center gap-1 px-2.5 py-1 text-[11px] font-bold"
+                        title="Open municipal WhatsApp chat"
+                      >
+                        <Send className="h-3 w-3" />
+                        Open Chat
+                      </a>
+                    </div>
+                  </div>
                 )}
                 {!location.officialPhone && location.city && (
                   <div className="mt-1.5 flex flex-wrap gap-2">
