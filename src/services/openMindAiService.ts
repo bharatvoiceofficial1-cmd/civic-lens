@@ -5,7 +5,38 @@ import type {
   ComplaintStatus,
 } from '../types/civic';
 
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+const SERVER_URL_KEY = 'civiclens_server_url_v1';
+
+export function getApiBaseUrl(): string {
+  try {
+    const saved = localStorage.getItem(SERVER_URL_KEY);
+    if (saved && saved.trim()) {
+      return saved.trim().replace(/\/+$/, '');
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+}
+
+export function setApiBaseUrl(url: string): void {
+  const cleaned = url.trim().replace(/\/+$/, '');
+  if (cleaned) {
+    localStorage.setItem(SERVER_URL_KEY, cleaned);
+  } else {
+    localStorage.removeItem(SERVER_URL_KEY);
+  }
+}
+
+async function parseJsonStrict(res: Response): Promise<Record<string, unknown>> {
+  const contentType = res.headers.get('content-type') || '';
+  if (!contentType.includes('application/json')) {
+    throw new Error(
+      'Backend server is not connected. Tap the top-right status button to set your Backend Server URL, or use Manual Entry.'
+    );
+  }
+  return (await res.json()) as Record<string, unknown>;
+}
 
 export const SUPPORTED_CATEGORIES = [
   'Road damage',
@@ -32,9 +63,11 @@ export interface BackendHealth {
 
 export async function checkBackendHealth(): Promise<BackendHealth | null> {
   try {
-    const res = await fetch(`${API_BASE}/api/health`);
+    const res = await fetch(`${getApiBaseUrl()}/api/health`);
     if (!res.ok) return null;
-    return (await res.json()) as BackendHealth;
+    const data = await parseJsonStrict(res);
+    if (typeof data.ok !== 'boolean') return null;
+    return data as unknown as BackendHealth;
   } catch {
     return null;
   }
@@ -47,20 +80,26 @@ export async function analyzeCivicPhotoViaBackend(params: {
   language: string;
   citizenNote?: string;
 }): Promise<CivicAnalysisResult> {
-  const res = await fetch(`${API_BASE}/api/analyze`, {
+  const res = await fetch(`${getApiBaseUrl()}/api/analyze`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
 
-  const data = await res.json().catch(() => ({}));
+  const data = await parseJsonStrict(res);
   if (!res.ok) {
     throw new Error(
-      data?.error || `Backend AI analysis failed (HTTP ${res.status}).`
+      typeof data.error === 'string'
+        ? data.error
+        : `Backend AI analysis failed (HTTP ${res.status}).`
     );
   }
 
-  return data as CivicAnalysisResult;
+  if (typeof data.is_valid_civic_issue !== 'boolean') {
+    throw new Error('Unexpected response from AI backend. Please verify your Backend Server URL.');
+  }
+
+  return data as unknown as CivicAnalysisResult;
 }
 
 export async function saveComplaintToBackend(params: {
@@ -72,18 +111,22 @@ export async function saveComplaintToBackend(params: {
   whatsappApplicationText: string;
   status: ComplaintStatus;
 }): Promise<CivicReport> {
-  const res = await fetch(`${API_BASE}/api/complaints`, {
+  const res = await fetch(`${getApiBaseUrl()}/api/complaints`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(params),
   });
 
-  const data = await res.json().catch(() => ({}));
+  const data = await parseJsonStrict(res);
   if (!res.ok) {
-    throw new Error(data?.error || `Failed to save complaint (HTTP ${res.status}).`);
+    throw new Error(
+      typeof data.error === 'string'
+        ? data.error
+        : `Failed to save complaint (HTTP ${res.status}).`
+    );
   }
 
-  return data as CivicReport;
+  return data as unknown as CivicReport;
 }
 
 export async function fetchComplaintsFromBackend(params?: {
@@ -98,12 +141,21 @@ export async function fetchComplaintsFromBackend(params?: {
   if (params?.q) search.set('q', params.q);
   if (params?.status) search.set('status', params.status);
 
-  const res = await fetch(`${API_BASE}/api/complaints?${search.toString()}`);
-  const data = await res.json().catch(() => ({}));
+  const res = await fetch(`${getApiBaseUrl()}/api/complaints?${search.toString()}`);
+  const data = await parseJsonStrict(res);
   if (!res.ok) {
-    throw new Error(data?.error || `Failed to load complaints (HTTP ${res.status}).`);
+    throw new Error(
+      typeof data.error === 'string'
+        ? data.error
+        : `Failed to load complaints (HTTP ${res.status}).`
+    );
   }
-  return data;
+  return data as unknown as {
+    page: number;
+    limit: number;
+    total: number;
+    items: CivicReport[];
+  };
 }
 
 export async function updateComplaintStatusOnBackend(
@@ -111,15 +163,26 @@ export async function updateComplaintStatusOnBackend(
   status: ComplaintStatus,
   note?: string
 ): Promise<{ id: string; status: ComplaintStatus; updated_at: string }> {
-  const res = await fetch(`${API_BASE}/api/complaints/${encodeURIComponent(id)}/status`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ status, note }),
-  });
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/complaints/${encodeURIComponent(id)}/status`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ status, note }),
+    }
+  );
 
-  const data = await res.json().catch(() => ({}));
+  const data = await parseJsonStrict(res);
   if (!res.ok) {
-    throw new Error(data?.error || `Failed to update status (HTTP ${res.status}).`);
+    throw new Error(
+      typeof data.error === 'string'
+        ? data.error
+        : `Failed to update status (HTTP ${res.status}).`
+    );
   }
-  return data;
+  return data as unknown as {
+    id: string;
+    status: ComplaintStatus;
+    updated_at: string;
+  };
 }

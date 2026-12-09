@@ -1,6 +1,5 @@
 import type { CivicLocation } from '../types/civic';
-
-const API_BASE = import.meta.env.VITE_API_BASE_URL || '';
+import { getApiBaseUrl } from './openMindAiService';
 
 interface MunicipalLookupResponse {
   verified: boolean;
@@ -48,8 +47,9 @@ export async function lookupVerifiedAuthority(
 ): Promise<MunicipalLookupResponse> {
   try {
     const params = new URLSearchParams({ city, state });
-    const res = await fetch(`${API_BASE}/api/municipalities/lookup?${params.toString()}`);
-    if (res.ok) {
+    const res = await fetch(`${getApiBaseUrl()}/api/municipalities/lookup?${params.toString()}`);
+    const contentType = res.headers.get('content-type') || '';
+    if (res.ok && contentType.includes('application/json')) {
       return (await res.json()) as MunicipalLookupResponse;
     }
   } catch {

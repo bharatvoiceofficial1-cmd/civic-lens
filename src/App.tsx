@@ -1,4 +1,4 @@
-import { LayoutDashboard, ShieldAlert, Smartphone, Wifi, WifiOff } from 'lucide-react';
+import { LayoutDashboard, Server, ShieldAlert, Smartphone, Wifi, WifiOff, X } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { DesktopDashboard } from './components/DesktopDashboard';
 import { MobileReporter } from './components/MobileReporter';
@@ -6,6 +6,8 @@ import { syncOfflineDrafts } from './services/offlineDraftService';
 import {
   checkBackendHealth,
   fetchComplaintsFromBackend,
+  getApiBaseUrl,
+  setApiBaseUrl,
 } from './services/openMindAiService';
 import type { CivicReport } from './types/civic';
 
@@ -17,6 +19,9 @@ export function App() {
     online: boolean;
     aiConfigured: boolean;
   }>({ online: false, aiConfigured: false });
+
+  const [showServerModal, setShowServerModal] = useState(false);
+  const [serverUrlDraft, setServerUrlDraft] = useState(() => getApiBaseUrl());
 
   const loadBackendState = useCallback(async () => {
     setLoadingReports(true);
@@ -40,6 +45,12 @@ export function App() {
   useEffect(() => {
     loadBackendState();
   }, [loadBackendState]);
+
+  const handleSaveServerUrl = async () => {
+    setApiBaseUrl(serverUrlDraft);
+    setShowServerModal(false);
+    await loadBackendState();
+  };
 
   return (
     <div className="min-h-screen bg-[#F6F1EC] pb-24 text-[#2B1D19] md:pb-10">
@@ -88,11 +99,16 @@ export function App() {
               </button>
             </div>
 
-            <div
-              className={`neu-inset inline-flex min-h-[40px] items-center gap-1.5 px-3 py-1.5 text-xs font-bold ${
+            <button
+              type="button"
+              onClick={() => {
+                setServerUrlDraft(getApiBaseUrl());
+                setShowServerModal(true);
+              }}
+              className={`clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold ${
                 backendStatus.online ? 'text-emerald-800' : 'text-amber-900'
               }`}
-              title="Secure backend connection status"
+              title="Configure Backend Server URL"
             >
               {backendStatus.online ? (
                 <Wifi className="h-3.5 w-3.5" />
@@ -104,9 +120,9 @@ export function App() {
                   ? backendStatus.aiConfigured
                     ? 'Server & AI Ready'
                     : 'Server Ready (AI Key Unset)'
-                  : 'Offline Mode'}
+                  : 'Connect Server'}
               </span>
-            </div>
+            </button>
           </div>
         </div>
       </header>
@@ -156,6 +172,72 @@ export function App() {
           </button>
         </div>
       </nav>
+
+      {/* Backend Server URL Modal */}
+      {showServerModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/45 p-4 backdrop-blur-xs"
+          role="dialog"
+          aria-modal="true"
+        >
+          <div className="clay-card w-full max-w-md p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="neu-inset flex h-11 w-11 items-center justify-center text-[#5D3A2E]">
+                  <Server className="h-5 w-5" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-bold text-[#2B1D19]">Backend Server URL</h2>
+                  <p className="text-xs text-[#6D4C41]">
+                    Connect this app to your CivicLens backend
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowServerModal(false)}
+                className="clay-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#6D4C41]"
+                aria-label="Close"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              <label className="block text-xs font-bold uppercase tracking-wider text-[#4E342E]">
+                Server Base URL
+              </label>
+              <input
+                type="url"
+                value={serverUrlDraft}
+                onChange={(e) => setServerUrlDraft(e.target.value)}
+                placeholder="http://192.168.1.5:4000"
+                className="neu-inset min-h-[44px] w-full px-3.5 py-2 font-mono text-sm text-[#2B1D19] outline-none"
+              />
+              <p className="text-xs leading-relaxed text-[#6D4C41]">
+                On your phone, enter your PC’s local Wi-Fi IP (with port <strong>:4000</strong>) while <code>npm run server</code> is running, or your deployed HTTPS backend URL.
+              </p>
+            </div>
+
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={() => setShowServerModal(false)}
+                className="clay-btn min-h-[44px] cursor-pointer px-4 py-2 text-sm font-bold text-[#4E342E]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSaveServerUrl}
+                className="clay-btn-primary min-h-[44px] cursor-pointer px-5 py-2 text-sm font-bold"
+              >
+                Connect
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
