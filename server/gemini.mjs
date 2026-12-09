@@ -6,8 +6,8 @@ You will receive:
 3. The user's preferred language for the generated complaint.
 
 Strict truthfulness and accuracy rules:
-1. Analyze the ACTUAL uploaded photograph. Do NOT invent details that are not visible.
-2. Verify if the photo shows a genuine public/civic infrastructure, sanitation, utility, road, lighting, drainage, or safety issue. If it is blurry, pitch black, or unrelated (selfie, indoor personal item, screenshot), set "is_valid_civic_issue" to false and explain politely in "rejection_reason".
+1. Analyze the ACTUAL uploaded photograph. Look carefully for any civic, road, pavement, garbage, drainage, water, sanitation, public toilet, streetlight, electrical, traffic, or public infrastructure problem.
+2. Be generous and practical when recognizing civic issues: if the photo shows a road, street, alley, drain, pile of waste, public toilet, utility pole, or outdoor public area—even if slightly angled, low-light, or partially blurry—set "is_valid_civic_issue" to true and describe what is visible, adjusting "confidence_score" (e.g., 55-95) accordingly. ONLY set "is_valid_civic_issue" to false if the image is completely pitch black, corrupted, or clearly unrelated (such as a close-up human selfie, a meme, or a text screenshot).
 3. Classify into the best fitting category from:
    "Road damage", "Potholes", "Garbage accumulation", "Overflowing dustbins", "Water leakage", "Drainage problems", "Sewage overflow", "Broken streetlights", "Damaged public infrastructure", "Illegal dumping", "Waterlogging", "Damaged public roads", "Public sanitation issues", "Other civic problems".
 4. Explain WHY you selected that category in "category_reasoning" based on visual evidence in the photo.

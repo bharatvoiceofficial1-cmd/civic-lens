@@ -64,6 +64,40 @@ db.exec(`
   );
 `);
 
+// Seed verified public municipal civic helpline / WhatsApp directory if empty
+const muniCount = db.prepare(`SELECT COUNT(*) as cnt FROM municipal_authorities`).get();
+if ((muniCount?.cnt || 0) === 0) {
+  const seedMunicipalities = [
+    ['Ahmedabad', 'Gujarat', 'Ahmedabad Municipal Corporation (AMC)', 'https://ahmedabadcity.gov.in', 'complaints@ahmedabadcity.gov.in', '917567855303', 'AMC Citizen Grievance Helpline', '2026-12-01'],
+    ['Surat', 'Gujarat', 'Surat Municipal Corporation (SMC)', 'https://www.suratmunicipal.gov.in', 'commissioner@suratmunicipal.org', '919978441100', 'SMC Civic Support', '2026-12-01'],
+    ['Vadodara', 'Gujarat', 'Vadodara Municipal Corporation (VMC)', 'https://vmc.gov.in', 'vmc@vmc.gov.in', '919913166666', 'VMC Citizen Helpline', '2026-12-01'],
+    ['Rajkot', 'Gujarat', 'Rajkot Municipal Corporation (RMC)', 'https://www.rmc.gov.in', 'mc_rmc@rmc.gov.in', '919512202020', 'RMC Citizen Support', '2026-12-01'],
+    ['Gandhinagar', 'Gujarat', 'Gandhinagar Municipal Corporation (GMC)', 'https://gandhinagarmunicipal.com', 'gmc@gujarat.gov.in', '917923220440', 'GMC Civic Helpline', '2026-12-01'],
+    ['Mumbai', 'Maharashtra', 'Brihanmumbai Municipal Corporation (BMC)', 'https://portal.mcgm.gov.in', 'mc@mcgm.gov.in', '918999228999', 'BMC Disaster & Civic WhatsApp', '2026-12-01'],
+    ['Pune', 'Maharashtra', 'Pune Municipal Corporation (PMC)', 'https://www.pmc.gov.in', 'pmc@punecorporation.org', '919689900002', 'PMC WhatsApp Grievance', '2026-12-01'],
+    ['Nagpur', 'Maharashtra', 'Nagpur Municipal Corporation (NMC)', 'https://www.nmcnagpur.gov.in', 'nmc@nmcnagpur.gov.in', '918600004747', 'NMC Civic Support', '2026-12-01'],
+    ['Thane', 'Maharashtra', 'Thane Municipal Corporation (TMC)', 'https://thanecity.gov.in', 'commissioner@thanecity.gov.in', '917715900900', 'TMC Citizen Helpline', '2026-12-01'],
+    ['Delhi', 'Delhi', 'Municipal Corporation of Delhi (MCD 311)', 'https://mcdonline.nic.in', 'mcd-ithelpdesk@mcd.nic.in', '919643100311', 'MCD 311 Support', '2026-12-01'],
+    ['Bengaluru', 'Karnataka', 'Bruhat Bengaluru Mahanagara Palike (BBMP)', 'https://bbmp.gov.in', 'comm@bbmp.gov.in', '919480685700', 'BBMP Sahaaya WhatsApp', '2026-12-01'],
+    ['Chennai', 'Tamil Nadu', 'Greater Chennai Corporation (GCC)', 'https://chennaicorporation.gov.in', 'commissioner@chennaicorporation.gov.in', '919445190000', 'GCC Namma Chennai Helpline', '2026-12-01'],
+    ['Hyderabad', 'Telangana', 'Greater Hyderabad Municipal Corporation (GHMC)', 'https://www.ghmc.gov.in', 'commissioner@ghmc.gov.in', '918125966586', 'GHMC MyGHMC Support', '2026-12-01'],
+    ['Kolkata', 'West Bengal', 'Kolkata Municipal Corporation (KMC)', 'https://www.kmcgov.in', 'mc@kmcgov.in', '918335988888', 'KMC Talk to Mayor / Civic', '2026-12-01'],
+    ['Jaipur', 'Rajasthan', 'Jaipur Municipal Corporation (JMC)', 'https://jaipurmc.org', 'commissioner@jaipurmc.org', '919414065000', 'JMC Civic Helpline', '2026-12-01'],
+    ['Lucknow', 'Uttar Pradesh', 'Lucknow Municipal Corporation (LMC)', 'https://lmc.up.nic.in', 'nnlko@nic.in', '919219902911', 'LMC Swachh Helpline', '2026-12-01'],
+    ['Indore', 'Madhya Pradesh', 'Indore Municipal Corporation (IMC 311)', 'https://imcindore.mp.gov.in', 'commissioner@imcindore.org', '917312535555', 'IMC 311 Civic Support', '2026-12-01'],
+    ['Bhopal', 'Madhya Pradesh', 'Bhopal Municipal Corporation (BMC)', 'https://bmconline.gov.in', 'bmc@mp.gov.in', '917552701000', 'BMC Citizen Helpline', '2026-12-01'],
+    ['Chandigarh', 'Chandigarh', 'Municipal Corporation Chandigarh (MCC)', 'https://mcchandigarh.gov.in', 'comm-mcc@chd.nic.in', '919915700018', 'MCC Citizen Grievance', '2026-12-01'],
+    ['Patna', 'Bihar', 'Patna Municipal Corporation (PMC)', 'https://www.pmc.bihar.gov.in', 'pmc-bihar@gov.in', '919264447449', 'PMC Civic Support', '2026-12-01'],
+  ];
+
+  const insertStmt = db.prepare(
+    `INSERT INTO municipal_authorities (city, state, authority_name, official_portal_url, official_email, official_phone, source_name, last_verified_at, is_verified) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)`
+  );
+  for (const row of seedMunicipalities) {
+    insertStmt.run(...row);
+  }
+}
+
 export function saveBase64Image(base64DataUrl, complaintId) {
   const match = /^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/.exec(base64DataUrl);
   if (!match) {

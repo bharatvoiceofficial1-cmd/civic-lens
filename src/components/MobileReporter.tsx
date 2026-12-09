@@ -534,6 +534,11 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
                     {location.authorityVerified ? 'Verified Registry' : 'Unverified'}
                   </span>
                 </div>
+                {location.officialPhone && (
+                  <p className="mt-1 font-mono text-[11px] font-bold text-emerald-800">
+                    Municipal Support / WhatsApp: +{location.officialPhone}
+                  </p>
+                )}
                 {location.authorityNotice && (
                   <p className="mt-1 text-[11px] text-[#6D4C41]">{location.authorityNotice}</p>
                 )}
@@ -973,7 +978,9 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
               )}
 
               <p className="text-[11px] text-[#6D4C41]">
-                Note: Direct government portal API submission is not integrated for unverified municipalities. Sharing via WhatsApp or Email requires your manual confirmation.
+                {manualRecipientPhone || location.officialPhone
+                  ? `WhatsApp target: +${(manualRecipientPhone || location.officialPhone || '').replace(/\D/g, '')} (${location.municipalAuthority}).`
+                  : 'No local municipal WhatsApp number found for this town. You can add one in Step 2 or pick a recipient in WhatsApp.'}
               </p>
 
               <div className="flex flex-col gap-3 sm:flex-row">
@@ -997,7 +1004,9 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
                   className="clay-btn-whatsapp flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3 text-sm font-bold"
                 >
                   <Send className="h-4 w-4" />
-                  Open in WhatsApp
+                  {manualRecipientPhone || location.officialPhone
+                    ? `Send to ${location.municipalAuthority.split('(')[0].trim()} on WhatsApp`
+                    : 'Open in WhatsApp'}
                 </button>
 
                 <button
