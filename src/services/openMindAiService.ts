@@ -6,6 +6,7 @@ import type {
 } from '../types/civic';
 
 const SERVER_URL_KEY = 'civiclens_server_url_v1';
+const DEFAULT_CLOUD_API_URL = 'https://civiclens-api.civiclens-bharatvoice.workers.dev';
 
 export function getApiBaseUrl(): string {
   try {
@@ -16,7 +17,9 @@ export function getApiBaseUrl(): string {
   } catch {
     // Ignore storage errors
   }
-  return (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+  const envUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+  if (envUrl) return envUrl;
+  return import.meta.env.DEV ? '' : DEFAULT_CLOUD_API_URL;
 }
 
 export function setApiBaseUrl(url: string): void {
@@ -32,7 +35,7 @@ async function parseJsonStrict(res: Response): Promise<Record<string, unknown>> 
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     throw new Error(
-      'Backend server is not connected. Tap the top-right status button to set your Backend Server URL, or use Manual Entry.'
+      'AI service is currently unavailable. Please check your internet connection and retry, or use Manual Entry below.'
     );
   }
   return (await res.json()) as Record<string, unknown>;
