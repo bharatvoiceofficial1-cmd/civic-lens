@@ -1,61 +1,45 @@
-import { KeyRound, LayoutDashboard, ShieldAlert, Smartphone } from 'lucide-react';
-import { useEffect, useState } from 'react';
-import { ApiKeyModal } from './components/ApiKeyModal';
+import { LayoutDashboard, ShieldAlert, Smartphone, Wifi, WifiOff } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
 import { DesktopDashboard } from './components/DesktopDashboard';
 import { MobileReporter } from './components/MobileReporter';
+import { syncOfflineDrafts } from './services/offlineDraftService';
+import {
+  checkBackendHealth,
+  fetchComplaintsFromBackend,
+} from './services/openMindAiService';
 import type { CivicReport } from './types/civic';
-
-const STORAGE_REPORTS_KEY = 'civiclens_reports_v2';
-const STORAGE_API_KEY = 'civiclens_gemini_key_v1';
 
 export function App() {
   const [activeTab, setActiveTab] = useState<'mobile' | 'desktop'>('mobile');
-  const [apiKey, setApiKey] = useState<string>(() => localStorage.getItem(STORAGE_API_KEY) || '');
-  const [isKeyModalOpen, setIsKeyModalOpen] = useState(false);
+  const [reports, setReports] = useState<CivicReport[]>([]);
+  const [loadingReports, setLoadingReports] = useState(false);
+  const [backendStatus, setBackendStatus] = useState<{
+    online: boolean;
+    aiConfigured: boolean;
+  }>({ online: false, aiConfigured: false });
 
-  const [reports, setReports] = useState<CivicReport[]>(() => {
+  const loadBackendState = useCallback(async () => {
+    setLoadingReports(true);
     try {
-      const saved = localStorage.getItem(STORAGE_REPORTS_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+      const health = await checkBackendHealth();
+      if (health?.ok) {
+        setBackendStatus({ online: true, aiConfigured: health.aiConfigured });
+        await syncOfflineDrafts();
+        const data = await fetchComplaintsFromBackend({ page: 1, limit: 50 });
+        setReports(data.items || []);
+      } else {
+        setBackendStatus({ online: false, aiConfigured: false });
       }
     } catch {
-      // Ignore corrupted localStorage
+      setBackendStatus({ online: false, aiConfigured: false });
+    } finally {
+      setLoadingReports(false);
     }
-    return [];
-  });
+  }, []);
 
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_REPORTS_KEY, JSON.stringify(reports));
-    } catch {
-      // Ignore quota errors
-    }
-  }, [reports]);
-
-  const handleSaveApiKey = (newKey: string) => {
-    setApiKey(newKey);
-    if (newKey) {
-      localStorage.setItem(STORAGE_API_KEY, newKey);
-    } else {
-      localStorage.removeItem(STORAGE_API_KEY);
-    }
-  };
-
-  const handleReportCreated = (report: CivicReport) => {
-    setReports((prev) => [report, ...prev]);
-  };
-
-  const handleMarkSent = (reportId: string) => {
-    setReports((prev) =>
-      prev.map((r) => (r.id === reportId ? { ...r, status: 'Sent via WhatsApp' } : r))
-    );
-  };
-
-  const handleUpdateStatus = (reportId: string, status: CivicReport['status']) => {
-    setReports((prev) => prev.map((r) => (r.id === reportId ? { ...r, status } : r)));
-  };
+    loadBackendState();
+  }, [loadBackendState]);
 
   return (
     <div className="min-h-screen bg-[#F6F1EC] pb-24 text-[#2B1D19] md:pb-10">
@@ -71,7 +55,7 @@ export function App() {
                 CivicLens AI
               </h1>
               <p className="text-xs text-[#6D4C41]">
-                Open-Mind Civic Vision · Ward & Contractor Accountability
+                Civic Accountability Platform
               </p>
             </div>
           </div>
@@ -88,7 +72,7 @@ export function App() {
                 }`}
               >
                 <Smartphone className="h-3.5 w-3.5" />
-                Citizen Reporter
+                Report Issue
               </button>
               <button
                 type="button"
@@ -100,19 +84,29 @@ export function App() {
                 }`}
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
-                Accountability Desk ({reports.length})
+                My Complaints ({reports.length})
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setIsKeyModalOpen(true)}
-              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#3E2723]"
-              title="Configure Gemini API Key"
+            <div
+              className={`neu-inset inline-flex min-h-[40px] items-center gap-1.5 px-3 py-1.5 text-xs font-bold ${
+                backendStatus.online ? 'text-emerald-800' : 'text-amber-900'
+              }`}
+              title="Secure backend connection status"
             >
-              <KeyRound className="h-3.5 w-3.5 text-amber-700" />
-              <span className="hidden sm:inline">{apiKey ? 'API Connected' : 'Add Gemini Key'}</span>
-            </button>
+              {backendStatus.online ? (
+                <Wifi className="h-3.5 w-3.5" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5" />
+              )}
+              <span className="hidden sm:inline">
+                {backendStatus.online
+                  ? backendStatus.aiConfigured
+                    ? 'Server & AI Ready'
+                    : 'Server Ready (AI Key Unset)'
+                  : 'Offline Mode'}
+              </span>
+            </div>
           </div>
         </div>
       </header>
@@ -120,14 +114,13 @@ export function App() {
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
         {activeTab === 'mobile' ? (
-          <MobileReporter
-            apiKey={apiKey}
-            onOpenApiKeyModal={() => setIsKeyModalOpen(true)}
-            onReportCreated={handleReportCreated}
-            onMarkSent={handleMarkSent}
-          />
+          <MobileReporter onReportSaved={loadBackendState} />
         ) : (
-          <DesktopDashboard reports={reports} onUpdateStatus={handleUpdateStatus} />
+          <DesktopDashboard
+            reports={reports}
+            loading={loadingReports}
+            onRefresh={loadBackendState}
+          />
         )}
       </main>
 
@@ -136,48 +129,33 @@ export function App() {
         aria-label="Mobile navigation"
         className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-4 py-2.5 backdrop-blur-md md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 gap-2.5">
+        <div className="mx-auto grid max-w-md grid-cols-2 gap-3">
           <button
             type="button"
             onClick={() => setActiveTab('mobile')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition-all ${
+            className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'mobile'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
             <Smartphone className="h-4 w-4" />
-            Report
+            Report Issue
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('desktop')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition-all ${
+            className={`flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-bold transition-all ${
               activeTab === 'desktop'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
             <LayoutDashboard className="h-4 w-4" />
-            Ledger ({reports.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setIsKeyModalOpen(true)}
-            className="flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold text-[#6D4C41] transition-all hover:text-[#2B1D19]"
-          >
-            <KeyRound className="h-4 w-4 text-amber-700" />
-            {apiKey ? 'Key Active' : 'AI Key'}
+            My Complaints ({reports.length})
           </button>
         </div>
       </nav>
-
-      <ApiKeyModal
-        isOpen={isKeyModalOpen}
-        currentKey={apiKey}
-        onSave={handleSaveApiKey}
-        onClose={() => setIsKeyModalOpen(false)}
-      />
     </div>
   );
 }

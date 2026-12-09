@@ -2,17 +2,19 @@ import {
   AlertTriangle,
   Building2,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   Copy,
+  Edit3,
   FileWarning,
   Globe,
   ImagePlus,
   Loader2,
+  Mail,
   MapPin,
   Navigation,
-  Pencil,
-  Phone,
+  RefreshCw,
   Send,
   Share2,
   ShieldAlert,
@@ -22,38 +24,60 @@ import {
 import { useRef, useState } from 'react';
 import {
   detectCurrentLocation,
-  isWithinWarranty,
-  locationFromPreset,
-  PRESET_ZONES,
+  reverseGeocodeCoordinates,
 } from '../services/geoAndContractorService';
-import { analyzeCivicPhoto } from '../services/openMindAiService';
-import type { CivicLocation, CivicReport, OpenMindAnalysisResult } from '../types/civic';
+import { queueOfflineDraft } from '../services/offlineDraftService';
+import {
+  analyzeCivicPhotoViaBackend,
+  saveComplaintToBackend,
+  SUPPORTED_CATEGORIES,
+  updateComplaintStatusOnBackend,
+} from '../services/openMindAiService';
+import type {
+  CivicAnalysisResult,
+  CivicLocation,
+  CivicReport,
+  ComplaintStatus,
+  SeverityLevel,
+} from '../types/civic';
 import { processImageFile, tryNativePhotoCapture } from '../utils/imageProcessor';
 
 interface MobileReporterProps {
-  apiKey: string;
-  onOpenApiKeyModal: () => void;
-  onReportCreated: (report: CivicReport) => void;
-  onMarkSent: (reportId: string) => void;
+  onReportSaved: () => void;
 }
 
 const LANGUAGES = [
   'English',
   'Hindi',
-  'Gujarati',
+  'Bengali',
   'Marathi',
+  'Gujarati',
   'Tamil',
   'Telugu',
   'Kannada',
-  'Bengali',
+  'Malayalam',
+  'Punjabi',
 ];
 
-export function MobileReporter({
-  apiKey,
-  onOpenApiKeyModal,
-  onReportCreated,
-  onMarkSent,
-}: MobileReporterProps) {
+const EMPTY_LOCATION: CivicLocation = {
+  latitude: 0,
+  longitude: 0,
+  address: 'Location not detected yet',
+  ward: 'Not detected',
+  city: '',
+  state: '',
+  municipalAuthority: 'Local Municipal Authority',
+  authorityVerified: false,
+  officialPhone: null,
+  officialEmail: null,
+  officialPortalUrl: null,
+  authoritySource: null,
+  authorityLastVerifiedAt: null,
+  authorityNotice:
+    'Detect your GPS location or enter your coordinates/address manually before submitting.',
+};
+
+export function MobileReporter({ onReportSaved }: MobileReporterProps) {
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -62,44 +86,55 @@ export function MobileReporter({
   const [imageProcessing, setImageProcessing] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
 
-  const [location, setLocation] = useState<CivicLocation>(() =>
-    locationFromPreset('ahmedabad_navrangpura')
-  );
-  const [presetKey, setPresetKey] = useState<string>('ahmedabad_navrangpura');
+  const [location, setLocation] = useState<CivicLocation>(EMPTY_LOCATION);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
-  const [showManualAuthority, setShowManualAuthority] = useState(false);
+  const [showLocationEdit, setShowLocationEdit] = useState(false);
+  const [manualLat, setManualLat] = useState('');
+  const [manualLng, setManualLng] = useState('');
+  const [manualRecipientPhone, setManualRecipientPhone] = useState('');
 
-  const [language, setLanguage] = useState('English');
+  const [language, setLanguage] = useState(
+    () => localStorage.getItem('civiclens_lang') || 'English'
+  );
   const [citizenNote, setCitizenNote] = useState('');
 
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
-  const [analysis, setAnalysis] = useState<OpenMindAnalysisResult | null>(null);
-  const [analysisMode, setAnalysisMode] = useState<'live-gemini' | 'demo-simulation' | null>(null);
+  const [analysis, setAnalysis] = useState<CivicAnalysisResult | null>(null);
+  const [isEditingManual, setIsEditingManual] = useState(false);
   const [editableText, setEditableText] = useState('');
-  const [activeReportId, setActiveReportId] = useState<string | null>(null);
+
+  const [saving, setSaving] = useState(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
+  const [savedReport, setSavedReport] = useState<CivicReport | null>(null);
+  const [showWhatsAppConfirm, setShowWhatsAppConfirm] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const handlePhotoAction = async (mode: 'camera' | 'gallery') => {
+  const handleLanguageChange = (nextLang: string) => {
+    setLanguage(nextLang);
+    localStorage.setItem('civiclens_lang', nextLang);
+  };
+
+  const handlePhotoUploadClick = async () => {
     setImageError(null);
     try {
-      const nativeResult = await tryNativePhotoCapture(mode);
+      const nativeResult = await tryNativePhotoCapture('gallery');
       if (nativeResult) {
         setImagePreview(nativeResult.dataUrl);
         setImageMimeType(nativeResult.mimeType);
         setImageFile(null);
         setAnalysis(null);
         setAnalysisError(null);
+        setSavedReport(null);
         return;
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
       if (msg.toLowerCase().includes('cancel')) return;
-      setImageError(msg || 'Could not capture image.');
+      setImageError(msg || 'Could not pick image.');
       return;
     }
-
     galleryInputRef.current?.click();
   };
 
@@ -112,6 +147,7 @@ export function MobileReporter({
     setImageError(null);
     setAnalysis(null);
     setAnalysisError(null);
+    setSavedReport(null);
     setImageFile(file);
 
     try {
@@ -133,6 +169,7 @@ export function MobileReporter({
     setImageError(null);
     setAnalysis(null);
     setAnalysisError(null);
+    setSavedReport(null);
   };
 
   const handleDetectGps = async () => {
@@ -141,80 +178,189 @@ export function MobileReporter({
     try {
       const detected = await detectCurrentLocation();
       setLocation(detected);
-      setPresetKey('custom_gps');
+      setManualLat(detected.latitude.toFixed(5));
+      setManualLng(detected.longitude.toFixed(5));
     } catch (err) {
       setLocationError(
-        err instanceof Error
-          ? `${err.message} Showing selected demo ward.`
-          : 'Could not access GPS. Showing selected demo ward.'
+        err instanceof Error ? err.message : 'Could not access GPS.'
       );
     } finally {
       setLocating(false);
     }
   };
 
-  const handlePresetChange = (key: string) => {
-    setPresetKey(key);
+  const handleApplyManualCoords = async () => {
+    const lat = Number(manualLat);
+    const lng = Number(manualLng);
+    if (Number.isNaN(lat) || Number.isNaN(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+      setLocationError('Please enter valid latitude (-90 to 90) and longitude (-180 to 180).');
+      return;
+    }
+    setLocating(true);
     setLocationError(null);
-    if (key in PRESET_ZONES) {
-      setLocation(locationFromPreset(key as keyof typeof PRESET_ZONES));
+    try {
+      const resolved = await reverseGeocodeCoordinates(lat, lng);
+      setLocation(resolved);
+    } finally {
+      setLocating(false);
     }
   };
 
   const handleAnalyze = async () => {
     if (!imagePreview) {
-      setAnalysisError('Please take or upload a photo of the civic issue first.');
+      setAnalysisError('Please upload a photograph of the civic issue first.');
+      return;
+    }
+    if (!location.latitude && !location.longitude && location.address === EMPTY_LOCATION.address) {
+      setAnalysisError('Please detect your GPS location or enter your address in Step 2 first.');
       return;
     }
 
     setAnalyzing(true);
     setAnalysisError(null);
+    setSavedReport(null);
 
     try {
-      const { result, mode } = await analyzeCivicPhoto({
+      const result = await analyzeCivicPhotoViaBackend({
         imageBase64: imagePreview,
         mimeType: imageMimeType,
         location,
         language,
         citizenNote,
-        apiKey,
       });
-
       setAnalysis(result);
-      setAnalysisMode(mode);
       setEditableText(result.whatsapp_application_text || '');
-
-      if (result.is_valid_civic_issue) {
-        const newId = `CIV-${Date.now().toString().slice(-6)}`;
-        setActiveReportId(newId);
-        onReportCreated({
-          id: newId,
-          createdAt: new Date().toISOString(),
-          imageUrl: imagePreview,
-          location,
-          analysis: result,
-          status: 'Drafted',
-          mode,
-        });
-      }
+      setIsEditingManual(false);
     } catch (err) {
-      setAnalysisError(err instanceof Error ? err.message : 'Analysis failed. Please try again.');
+      setAnalysisError(
+        err instanceof Error
+          ? err.message
+          : 'AI analysis request failed. You can retry or enter issue details manually.'
+      );
     } finally {
       setAnalyzing(false);
     }
   };
 
-  const handleWhatsAppSend = () => {
-    const cleanNumber = location.municipalWhatsapp.replace(/\D/g, '');
-    const encoded = encodeURIComponent(editableText);
-    const url = cleanNumber
-      ? `https://wa.me/${cleanNumber}?text=${encoded}`
-      : `https://wa.me/?text=${encoded}`;
-
-    if (activeReportId) {
-      onMarkSent(activeReportId);
+  const handleStartManualEntry = () => {
+    if (!imagePreview) {
+      setAnalysisError('Please upload a photograph first.');
+      return;
     }
+    const defaultDraft = `To,\nThe Municipal Officer,\n${location.municipalAuthority}\n\nLocation: ${location.address}\nGPS: ${location.latitude.toFixed(5)}, ${location.longitude.toFixed(5)}\n\nIssue Description:\n${citizenNote || 'Please inspect and resolve the civic issue shown in the attached photograph.'}\n\nRegards,\nConcerned Citizen`;
+    const manualResult: CivicAnalysisResult = {
+      is_valid_civic_issue: true,
+      rejection_reason: null,
+      issue_category: 'Other civic problems',
+      issue_title: citizenNote.trim() ? citizenNote.trim().slice(0, 48) : 'Civic Issue Report',
+      issue_description: citizenNote.trim() || 'Manually reported civic infrastructure issue.',
+      category_reasoning: 'Manually entered by citizen.',
+      severity: 'Medium',
+      confidence_score: 100,
+      responsible_department: 'Municipal Ward Office',
+      suggested_solution: 'On-site inspection and remediation by municipal team.',
+      estimated_urgency: 'Within 7 Days',
+      application_language: language,
+      whatsapp_application_text: defaultDraft,
+      source_type: 'manual',
+    };
+    setAnalysis(manualResult);
+    setEditableText(defaultDraft);
+    setIsEditingManual(true);
+    setAnalysisError(null);
+  };
+
+  const handleSaveReport = async (): Promise<CivicReport | null> => {
+    if (!analysis || !imagePreview) return null;
+    if (savedReport) return savedReport;
+
+    setSaving(true);
+    setSaveNotice(null);
+    const clientRequestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+
+    try {
+      const created = await saveComplaintToBackend({
+        clientRequestId,
+        imageBase64: imagePreview,
+        location,
+        analysis,
+        applicationLanguage: language,
+        whatsappApplicationText: editableText,
+        status: 'Ready to Share',
+      });
+      setSavedReport(created);
+      setSaveNotice(`Saved with Tracking ID: ${created.id}`);
+      onReportSaved();
+      return created;
+    } catch {
+      queueOfflineDraft({
+        clientRequestId,
+        createdAt: new Date().toISOString(),
+        imageBase64: imagePreview,
+        location,
+        analysis,
+        applicationLanguage: language,
+        whatsappApplicationText: editableText,
+        status: 'Draft',
+      });
+      setSaveNotice('Backend unreachable. Saved as an offline draft and will sync when online.');
+      onReportSaved();
+      return null;
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleOpenWhatsApp = async () => {
+    const report = savedReport || (await handleSaveReport());
+    const phone = (manualRecipientPhone || location.officialPhone || '').replace(/\D/g, '');
+    const encoded = encodeURIComponent(editableText);
+    const url = phone ? `https://wa.me/${phone}?text=${encoded}` : `https://wa.me/?text=${encoded}`;
+
+    if (report?.id) {
+      try {
+        await updateComplaintStatusOnBackend(
+          report.id,
+          'Opened in WhatsApp',
+          'User opened WhatsApp composer.'
+        );
+        setSavedReport((prev) => (prev ? { ...prev, status: 'Opened in WhatsApp' } : prev));
+        onReportSaved();
+      } catch {
+        // Offline
+      }
+    }
+
+    setShowWhatsAppConfirm(true);
     window.open(url, '_blank', 'noopener,noreferrer');
+  };
+
+  const handleConfirmWhatsAppSent = async (didSend: boolean) => {
+    setShowWhatsAppConfirm(false);
+    if (!savedReport?.id) return;
+    const nextStatus: ComplaintStatus = didSend ? 'Submitted (Verified)' : 'Ready to Share';
+    try {
+      await updateComplaintStatusOnBackend(
+        savedReport.id,
+        nextStatus,
+        didSend
+          ? 'Citizen confirmed message was sent via WhatsApp.'
+          : 'Citizen indicated message was not sent yet.'
+      );
+      setSavedReport((prev) => (prev ? { ...prev, status: nextStatus } : prev));
+      onReportSaved();
+    } catch {
+      // Offline
+    }
+  };
+
+  const handleEmailShare = () => {
+    const subject = encodeURIComponent(
+      `Civic Issue Report: ${analysis?.issue_title || 'Civic Complaint'} (${location.ward})`
+    );
+    const body = encodeURIComponent(editableText);
+    const to = location.officialEmail || '';
+    window.open(`mailto:${to}?subject=${subject}&body=${body}`, '_blank');
   };
 
   const handleNativeShare = async () => {
@@ -228,9 +374,8 @@ export function MobileReporter({
         shareData.files = [imageFile];
       }
       await navigator.share(shareData);
-      if (activeReportId) onMarkSent(activeReportId);
     } catch {
-      // User cancelled native share sheet
+      // Cancelled
     }
   };
 
@@ -240,8 +385,6 @@ export function MobileReporter({
     setTimeout(() => setCopied(false), 1800);
   };
 
-  const warrantyActive = isWithinWarranty(location.roadRecord);
-
   const severityBadgeColor = (sev: string) => {
     switch (sev) {
       case 'Critical':
@@ -249,7 +392,7 @@ export function MobileReporter({
       case 'High':
         return 'bg-amber-100 text-amber-900 border-amber-300';
       case 'Medium':
-        return 'bg-sky-100 text-sky-900 border-sky-300';
+        return 'bg-stone-200 text-stone-900 border-stone-300';
       default:
         return 'bg-slate-200 text-slate-800 border-slate-300';
     }
@@ -257,26 +400,15 @@ export function MobileReporter({
 
   return (
     <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left Column: 3 Claymorphic Steps */}
+      {/* Left Column */}
       <div className="space-y-6 lg:col-span-5">
-        {/* Step 1: Photo Capture */}
+        {/* Step 1: Photo */}
         <section className="clay-card p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                Step 1 · Photo Evidence
-              </span>
-              <h2 className="text-lg font-bold text-slate-950">Capture or Upload Issue</h2>
-            </div>
-            <button
-              type="button"
-              onClick={onOpenApiKeyModal}
-              className={`clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold ${
-                apiKey ? 'text-emerald-800' : 'text-slate-700'
-              }`}
-            >
-              {apiKey ? 'Live Gemini' : 'Demo Mode'}
-            </button>
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+              Step 1 · Photo Evidence
+            </span>
+            <h2 className="text-lg font-bold text-[#2B1D19]">Upload Issue Photograph</h2>
           </div>
 
           <input
@@ -289,8 +421,8 @@ export function MobileReporter({
 
           {imageProcessing ? (
             <div className="neu-inset mt-4 flex h-52 flex-col items-center justify-center">
-              <Loader2 className="h-7 w-7 animate-spin text-sky-700" />
-              <p className="mt-2 text-sm font-bold text-slate-700">Preparing photo...</p>
+              <Loader2 className="h-7 w-7 animate-spin text-[#5D3A2E]" />
+              <p className="mt-2 text-sm font-bold text-[#4E342E]">Preparing photo...</p>
             </div>
           ) : imagePreview ? (
             <div className="mt-4 space-y-3">
@@ -298,18 +430,18 @@ export function MobileReporter({
                 <img
                   src={imagePreview}
                   alt="Uploaded civic issue preview"
-                  className="block max-h-72 w-full rounded-xl bg-slate-900 object-contain"
+                  className="block max-h-72 w-full rounded-xl bg-stone-900 object-contain"
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-bold text-emerald-800">
-                  Photo ready for AI inspection
+                  Photo ready for inspection
                 </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
-                    onClick={() => handlePhotoAction('gallery')}
-                    className="clay-btn min-h-[40px] cursor-pointer px-3 py-1.5 text-xs font-bold text-slate-800"
+                    onClick={handlePhotoUploadClick}
+                    className="clay-btn min-h-[40px] cursor-pointer px-3 py-1.5 text-xs font-bold text-[#3E2723]"
                   >
                     Change
                   </button>
@@ -317,7 +449,6 @@ export function MobileReporter({
                     type="button"
                     onClick={handleClearImage}
                     className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-bold text-red-700"
-                    aria-label="Remove photo"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     Remove
@@ -327,16 +458,16 @@ export function MobileReporter({
             </div>
           ) : (
             <div className="neu-inset mt-4 p-5 text-center">
-              <p className="text-sm font-bold text-slate-950">
-                Any public problem. No fixed categories.
+              <p className="text-sm font-bold text-[#2B1D19]">
+                Upload a clear photo of the public problem
               </p>
-              <p className="mt-1 text-xs text-slate-600">
-                Potholes, garbage, broken streetlights, open drains, unclean toilets, or exposed wires.
+              <p className="mt-1 text-xs text-[#6D4C41]">
+                Images are validated and compressed before sending to the secure backend.
               </p>
               <div className="mt-4">
                 <button
                   type="button"
-                  onClick={() => handlePhotoAction('gallery')}
+                  onClick={handlePhotoUploadClick}
                   className="clay-btn-primary flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 px-4 py-3 text-sm font-bold"
                 >
                   <ImagePlus className="h-4 w-4" />
@@ -346,19 +477,17 @@ export function MobileReporter({
             </div>
           )}
 
-          {imageError && (
-            <p className="mt-2 text-xs font-bold text-red-700">{imageError}</p>
-          )}
+          {imageError && <p className="mt-2 text-xs font-bold text-red-700">{imageError}</p>}
         </section>
 
-        {/* Step 2: Location & Honest Contractor Context */}
+        {/* Step 2: Location & Authority */}
         <section className="clay-card p-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
                 Step 2 · Location & Authority
               </span>
-              <h2 className="text-lg font-bold text-slate-950">GPS & Registry Lookup</h2>
+              <h2 className="text-lg font-bold text-[#2B1D19]">GPS & Registry Check</h2>
             </div>
             <button
               type="button"
@@ -371,130 +500,108 @@ export function MobileReporter({
               ) : (
                 <Navigation className="h-4 w-4" />
               )}
-              {locating ? 'Locating...' : 'Detect Live GPS'}
+              {locating ? 'Locating...' : 'Detect GPS'}
             </button>
           </div>
 
-          <div className="mt-3">
-            <label
-              htmlFor="zone-select"
-              className="mb-1.5 block text-xs font-bold text-slate-700"
-            >
-              Location Mode
-            </label>
-            <select
-              id="zone-select"
-              value={presetKey}
-              onChange={(e) => handlePresetChange(e.target.value)}
-              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-sky-700/30"
-            >
-              <option value="ahmedabad_navrangpura">Demo: Ahmedabad, Navrangpura (Contractor Found)</option>
-              <option value="bengaluru_indiranagar">Demo: Bengaluru, Indiranagar (Contractor Found)</option>
-              <option value="mumbai_bandra">Demo: Mumbai, Bandra West (No Contractor)</option>
-              {presetKey === 'custom_gps' && (
-                <option value="custom_gps">Live GPS: {location.ward}</option>
-              )}
-            </select>
-          </div>
-
           {locationError && (
-            <p className="mt-2 text-xs font-bold text-amber-800">{locationError}</p>
+            <p className="mt-2 text-xs font-bold text-red-700">{locationError}</p>
           )}
 
           <div className="neu-inset mt-4 space-y-3 p-4 text-xs">
             <div className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#5D3A2E]" />
               <div className="min-w-0">
-                <p className="font-bold text-slate-950">{location.address}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-slate-600">
+                <p className="font-bold text-[#2B1D19]">{location.address}</p>
+                <p className="mt-0.5 font-mono text-[11px] text-[#6D4C41]">
                   {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)} · {location.ward}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-start gap-2.5 border-t border-slate-300/60 pt-2.5">
-              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-slate-700" />
+            <div className="flex items-start gap-2.5 border-t border-stone-300/70 pt-2.5">
+              <Building2 className="mt-0.5 h-4 w-4 shrink-0 text-[#5D3A2E]" />
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-slate-950">{location.municipalCorporation}</p>
-                <p className="font-mono text-[11px] text-slate-600">
-                  {location.municipalWhatsapp
-                    ? `WhatsApp: +${location.municipalWhatsapp}`
-                    : 'No local WhatsApp number saved. Pick a recipient in WhatsApp or add below.'}
-                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="font-bold text-[#2B1D19]">{location.municipalAuthority}</p>
+                  <span
+                    className={`rounded-lg px-2 py-0.5 text-[10px] font-bold ${
+                      location.authorityVerified
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {location.authorityVerified ? 'Verified Registry' : 'Unverified'}
+                  </span>
+                </div>
+                {location.authorityNotice && (
+                  <p className="mt-1 text-[11px] text-[#6D4C41]">{location.authorityNotice}</p>
+                )}
               </div>
             </div>
 
-            {location.roadRecord ? (
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-slate-950">
-                    {location.roadRecord.contractorName}
-                  </span>
-                  <span
-                    className={`rounded-lg px-2.5 py-1 text-[10px] font-bold uppercase ${
-                      warrantyActive
-                        ? 'bg-slate-900 text-white'
-                        : 'bg-slate-200 text-slate-800'
-                    }`}
-                  >
-                    {warrantyActive ? 'Under Warranty (DLP)' : 'Warranty Expired'}
-                  </span>
-                </div>
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-slate-700">
-                  <span>Built: {location.roadRecord.roadBuiltDate}</span>
-                  <span className="inline-flex items-center gap-1">
-                    <Phone className="h-3 w-3" />
-                    {location.roadRecord.contractorPhone}
-                  </span>
-                </div>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-slate-300/70 bg-white/70 p-3 text-slate-700">
-                <strong>Public Contractor Registry:</strong> No verified contractor record is on file for this exact street. The AI will address <strong>{location.municipalCorporation}</strong> directly and request contractor accountability without guessing.
-              </div>
-            )}
-
             <button
               type="button"
-              onClick={() => setShowManualAuthority((v) => !v)}
+              onClick={() => setShowLocationEdit((v) => !v)}
               className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 text-xs font-bold text-[#5D3A2E] hover:text-[#3E2723]"
             >
-              <Pencil className="h-3.5 w-3.5" />
-              {showManualAuthority ? 'Hide Authority Override' : 'Edit Municipal Number / Authority'}
-              {showManualAuthority ? (
+              <Edit3 className="h-3.5 w-3.5" />
+              {showLocationEdit ? 'Hide Manual Location / Contact' : 'Correct Location or Add Official Contact'}
+              {showLocationEdit ? (
                 <ChevronUp className="h-3.5 w-3.5" />
               ) : (
                 <ChevronDown className="h-3.5 w-3.5" />
               )}
             </button>
 
-            {showManualAuthority && (
-              <div className="space-y-2.5 border-t border-slate-300/60 pt-2.5">
+            {showLocationEdit && (
+              <div className="space-y-3 border-t border-stone-300/70 pt-3">
+                <div className="grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    value={manualLat}
+                    onChange={(e) => setManualLat(e.target.value)}
+                    placeholder="Latitude"
+                    className="min-h-[38px] rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#2B1D19]"
+                  />
+                  <input
+                    type="text"
+                    value={manualLng}
+                    onChange={(e) => setManualLng(e.target.value)}
+                    placeholder="Longitude"
+                    className="min-h-[38px] rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#2B1D19]"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyManualCoords}
+                  className="clay-btn min-h-[38px] w-full cursor-pointer px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+                >
+                  Lookup Coordinates
+                </button>
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                    Municipal Corporation Name
+                  <label className="mb-1 block text-[11px] font-bold text-[#4E342E]">
+                    Edit Address
                   </label>
                   <input
                     type="text"
-                    value={location.municipalCorporation}
+                    value={location.address}
                     onChange={(e) =>
-                      setLocation((prev) => ({ ...prev, municipalCorporation: e.target.value }))
+                      setLocation((prev) => ({ ...prev, address: e.target.value }))
                     }
-                    className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-950 outline-none focus:border-sky-700"
+                    className="min-h-[38px] w-full rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 text-xs text-[#2B1D19]"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-[11px] font-bold text-slate-700">
-                    Municipal WhatsApp Number (with country code, e.g. 9198...)
+                  <label className="mb-1 block text-[11px] font-bold text-[#4E342E]">
+                    Verified Department WhatsApp Number (Optional)
                   </label>
                   <input
                     type="tel"
-                    value={location.municipalWhatsapp}
-                    onChange={(e) =>
-                      setLocation((prev) => ({ ...prev, municipalWhatsapp: e.target.value }))
-                    }
-                    placeholder="919876543210"
-                    className="min-h-[40px] w-full rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-950 outline-none focus:border-sky-700"
+                    value={manualRecipientPhone}
+                    onChange={(e) => setManualRecipientPhone(e.target.value)}
+                    placeholder="e.g. 9198XXXXXXXX"
+                    className="min-h-[38px] w-full rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#2B1D19]"
                   />
                 </div>
               </div>
@@ -508,16 +615,16 @@ export function MobileReporter({
             <div>
               <label
                 htmlFor="lang-select"
-                className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-700"
+                className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#4E342E]"
               >
                 <Globe className="h-3.5 w-3.5 text-[#5D3A2E]" />
-                Application Language
+                Complaint Language
               </label>
               <select
                 id="lang-select"
                 value={language}
-                onChange={(e) => setLanguage(e.target.value)}
-                className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:ring-2 focus:ring-sky-700/30"
+                onChange={(e) => handleLanguageChange(e.target.value)}
+                className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-[#2B1D19] outline-none"
               >
                 {LANGUAGES.map((lang) => (
                   <option key={lang} value={lang}>
@@ -529,9 +636,9 @@ export function MobileReporter({
             <div>
               <label
                 htmlFor="citizen-note"
-                className="mb-1.5 block text-xs font-bold text-slate-700"
+                className="mb-1.5 block text-xs font-bold text-[#4E342E]"
               >
-                Optional Note
+                Citizen Note (Optional)
               </label>
               <input
                 id="citizen-note"
@@ -539,94 +646,139 @@ export function MobileReporter({
                 value={citizenNote}
                 onChange={(e) => setCitizenNote(e.target.value)}
                 placeholder="e.g., Near primary school"
-                className="neu-inset min-h-[44px] w-full px-3 py-2 text-sm text-slate-900 outline-none focus:ring-2 focus:ring-sky-700/30"
+                className="neu-inset min-h-[44px] w-full px-3 py-2 text-sm text-[#2B1D19] outline-none"
               />
             </div>
           </div>
 
           {analysisError && (
-            <div className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>{analysisError}</span>
+            <div className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 text-xs font-bold text-red-800">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                <span>{analysisError}</span>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={handleAnalyze}
+                  className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-[#3E2723]"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry AI Analysis
+                </button>
+                <button
+                  type="button"
+                  onClick={handleStartManualEntry}
+                  className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-[#3E2723]"
+                >
+                  <Edit3 className="h-3.5 w-3.5" />
+                  Enter Issue Manually
+                </button>
+              </div>
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={handleAnalyze}
-            disabled={analyzing}
-            className="clay-btn-primary flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 px-5 py-3 text-sm font-bold disabled:opacity-60"
-          >
-            {analyzing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing Photo with Open-Mind AI...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4" />
-                Analyze & Draft Application
-              </>
-            )}
-          </button>
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={handleAnalyze}
+              disabled={analyzing}
+              className="clay-btn-primary flex min-h-[48px] cursor-pointer items-center justify-center gap-2 px-4 py-3 text-sm font-bold disabled:opacity-60 sm:col-span-2"
+            >
+              {analyzing ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Analyzing via Secure Backend...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="h-4 w-4" />
+                  Analyze with AI
+                </>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={handleStartManualEntry}
+              className="clay-btn flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 px-3 py-3 text-xs font-bold text-[#3E2723]"
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              Manual Entry
+            </button>
+          </div>
         </section>
       </div>
 
-      {/* Right Column: AI Result & WhatsApp Dispatch */}
+      {/* Right Column: Structured Result & Honest Dispatch */}
       <div className="lg:col-span-7">
         <section className="clay-card flex h-full flex-col p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-300/60 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300/60 pb-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-                Step 3 · AI Triage & Dispatch
+                Step 4 · Review, Save & Share
               </span>
-              <h2 className="text-xl font-bold text-slate-950">
-                Complaint & WhatsApp Dispatch
+              <h2 className="text-xl font-bold text-[#2B1D19]">
+                Structured Assessment & Dispatch
               </h2>
             </div>
-            {analysisMode && (
-              <span className="neu-inset px-3 py-1 font-mono text-[11px] font-bold text-slate-700">
-                {analysisMode === 'live-gemini' ? 'gemini-2.5-flash (Live)' : 'Demo Simulation'}
+            {analysis && (
+              <span
+                className={`rounded-lg px-3 py-1 text-xs font-bold ${
+                  analysis.source_type === 'ai-generated'
+                    ? 'bg-emerald-100 text-emerald-900'
+                    : 'bg-amber-100 text-amber-900'
+                }`}
+              >
+                {analysis.source_type === 'ai-generated' ? 'AI-Generated' : 'Manually Entered'}
               </span>
             )}
           </div>
 
           {!analysis ? (
             <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
-              <div className="neu-inset flex h-16 w-16 items-center justify-center text-slate-500">
+              <div className="neu-inset flex h-16 w-16 items-center justify-center text-[#6D4C41]">
                 <ShieldAlert className="h-7 w-7" />
               </div>
-              <h3 className="mt-4 text-base font-bold text-slate-950">
-                Ready for Open-Mind Inspection
+              <h3 className="mt-4 text-base font-bold text-[#2B1D19]">
+                No Assessment Yet
               </h3>
-              <p className="mt-1.5 max-w-md text-sm text-slate-600">
-                Capture or upload a photo, verify your GPS location, and tap <strong>Analyze & Draft Application</strong>. Your WhatsApp complaint will be ready in one tap.
+              <p className="mt-1.5 max-w-md text-sm text-[#6D4C41]">
+                Upload a photo and detect your GPS location, then run <strong>Analyze with AI</strong> (via our secure backend) or choose <strong>Manual Entry</strong>.
               </p>
             </div>
           ) : !analysis.is_valid_civic_issue ? (
-            <div className="my-8 rounded-2xl border border-red-200 bg-red-50 p-6">
+            <div className="my-8 space-y-3 rounded-2xl border border-red-200 bg-red-50 p-6">
               <div className="flex items-start gap-3">
                 <FileWarning className="h-6 w-6 shrink-0 text-red-700" />
                 <div>
                   <h3 className="text-base font-bold text-red-950">
-                    Not Recognized as a Civic Issue
+                    Image Not Recognized as a Civic Issue
                   </h3>
                   <p className="mt-1 text-sm text-red-800">
                     {analysis.rejection_reason ||
-                      'The uploaded image appears blurry or unrelated to public infrastructure. Please capture a clearer photo.'}
+                      'The uploaded photograph appears blurry or unrelated to public infrastructure.'}
                   </p>
                 </div>
               </div>
+              <button
+                type="button"
+                onClick={handleStartManualEntry}
+                className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[#3E2723]"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Override & Enter Manually
+              </button>
             </div>
           ) : (
             <div className="mt-5 flex flex-1 flex-col space-y-5">
-              <div className="neu-inset p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
+              {/* Structured Classification Card */}
+              <div className="neu-inset space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                      {analysis.responsible_department}
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#6D4C41]">
+                      {analysis.issue_category} · {analysis.responsible_department}
                     </p>
-                    <h3 className="mt-0.5 text-lg font-bold text-slate-950">
+                    <h3 className="mt-0.5 text-lg font-bold text-[#2B1D19]">
                       {analysis.issue_title}
                     </h3>
                   </div>
@@ -636,38 +788,133 @@ export function MobileReporter({
                         analysis.severity
                       )}`}
                     >
-                      {analysis.severity} Severity
+                      {analysis.severity}
                     </span>
-                    {analysis.warranty_flag && (
-                      <span className="rounded-lg bg-slate-900 px-2.5 py-1 text-xs font-bold text-white">
-                        DLP Warranty Flag
-                      </span>
-                    )}
+                    <span className="rounded-lg bg-white px-2.5 py-1 font-mono text-xs font-bold text-[#3E2723]">
+                      {analysis.confidence_score}% Confidence
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setIsEditingManual((v) => !v)}
+                      className="clay-btn inline-flex min-h-[32px] cursor-pointer items-center gap-1 px-2.5 py-1 text-xs font-bold text-[#3E2723]"
+                    >
+                      <Edit3 className="h-3 w-3" />
+                      {isEditingManual ? 'Done Editing' : 'Correct'}
+                    </button>
                   </div>
                 </div>
-                <p className="mt-2 text-sm leading-relaxed text-slate-800">
-                  {analysis.issue_description}
-                </p>
-                {analysis.safety_hazard_note && (
-                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
-                    <span>{analysis.safety_hazard_note}</span>
+
+                {isEditingManual ? (
+                  <div className="grid grid-cols-1 gap-2.5 border-t border-stone-300/60 pt-3 sm:grid-cols-2">
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-[#4E342E]">
+                        Category
+                      </label>
+                      <select
+                        value={analysis.issue_category}
+                        onChange={(e) =>
+                          setAnalysis({
+                            ...analysis,
+                            issue_category: e.target.value,
+                            source_type: 'manual',
+                          })
+                        }
+                        className="min-h-[38px] w-full rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-bold text-[#2B1D19]"
+                      >
+                        {SUPPORTED_CATEGORIES.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-1 block text-[11px] font-bold text-[#4E342E]">
+                        Severity
+                      </label>
+                      <select
+                        value={analysis.severity}
+                        onChange={(e) =>
+                          setAnalysis({
+                            ...analysis,
+                            severity: e.target.value as SeverityLevel,
+                            source_type: 'manual',
+                          })
+                        }
+                        className="min-h-[38px] w-full rounded-xl border border-stone-300 bg-white px-2.5 text-xs font-bold text-[#2B1D19]"
+                      >
+                        <option value="Low">Low</option>
+                        <option value="Medium">Medium</option>
+                        <option value="High">High</option>
+                        <option value="Critical">Critical</option>
+                      </select>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-[11px] font-bold text-[#4E342E]">
+                        Issue Title
+                      </label>
+                      <input
+                        type="text"
+                        value={analysis.issue_title}
+                        onChange={(e) =>
+                          setAnalysis({
+                            ...analysis,
+                            issue_title: e.target.value,
+                            source_type: 'manual',
+                          })
+                        }
+                        className="min-h-[38px] w-full rounded-xl border border-stone-300 bg-white px-2.5 text-xs text-[#2B1D19]"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-[11px] font-bold text-[#4E342E]">
+                        Responsible Department
+                      </label>
+                      <input
+                        type="text"
+                        value={analysis.responsible_department}
+                        onChange={(e) =>
+                          setAnalysis({
+                            ...analysis,
+                            responsible_department: e.target.value,
+                            source_type: 'manual',
+                          })
+                        }
+                        className="min-h-[38px] w-full rounded-xl border border-stone-300 bg-white px-2.5 text-xs text-[#2B1D19]"
+                      />
+                    </div>
                   </div>
+                ) : (
+                  <>
+                    <p className="text-sm leading-relaxed text-[#2B1D19]">
+                      {analysis.issue_description}
+                    </p>
+                    <div className="grid grid-cols-1 gap-2 border-t border-stone-300/60 pt-2.5 text-xs text-[#4E342E] sm:grid-cols-2">
+                      <div>
+                        <strong>Why selected:</strong> {analysis.category_reasoning}
+                      </div>
+                      <div>
+                        <strong>Suggested action ({analysis.estimated_urgency}):</strong>{' '}
+                        {analysis.suggested_solution}
+                      </div>
+                    </div>
+                  </>
                 )}
               </div>
 
+              {/* Editable Application */}
               <div className="flex flex-1 flex-col">
                 <div className="mb-1.5 flex items-center justify-between">
                   <label
                     htmlFor="whatsapp-draft"
-                    className="text-xs font-bold uppercase tracking-wider text-slate-700"
+                    className="text-xs font-bold uppercase tracking-wider text-[#4E342E]"
                   >
-                    Drafted Application ({analysis.application_language})
+                    Complaint Draft ({analysis.application_language})
                   </label>
                   <button
                     type="button"
                     onClick={handleCopy}
-                    className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-slate-800"
+                    className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-[#3E2723]"
                   >
                     {copied ? (
                       <>
@@ -686,31 +933,90 @@ export function MobileReporter({
                   id="whatsapp-draft"
                   value={editableText}
                   onChange={(e) => setEditableText(e.target.value)}
-                  rows={10}
-                  className="neu-inset w-full flex-1 p-4 text-sm leading-relaxed text-slate-950 outline-none focus:ring-2 focus:ring-sky-700/30"
+                  rows={8}
+                  className="neu-inset w-full flex-1 p-4 text-sm leading-relaxed text-[#2B1D19] outline-none"
                 />
               </div>
 
-              <div className="flex flex-col gap-3 pt-1 sm:flex-row">
+              {saveNotice && (
+                <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-bold text-emerald-900">
+                  <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-700" />
+                  <span>{saveNotice}</span>
+                </div>
+              )}
+
+              {showWhatsAppConfirm && savedReport && (
+                <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-950">
+                  <p className="font-bold">
+                    Confirm WhatsApp Submission ({savedReport.id})
+                  </p>
+                  <p className="mt-1">
+                    Opening WhatsApp does not automatically submit a government complaint. Did you finish sending the message?
+                  </p>
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmWhatsAppSent(true)}
+                      className="clay-btn-whatsapp min-h-[38px] cursor-pointer px-3.5 py-1.5 text-xs font-bold"
+                    >
+                      Yes, I Sent It
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleConfirmWhatsAppSent(false)}
+                      className="clay-btn min-h-[38px] cursor-pointer px-3.5 py-1.5 text-xs font-bold text-[#3E2723]"
+                    >
+                      Not Yet
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <p className="text-[11px] text-[#6D4C41]">
+                Note: Direct government portal API submission is not integrated for unverified municipalities. Sharing via WhatsApp or Email requires your manual confirmation.
+              </p>
+
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <button
                   type="button"
-                  onClick={handleWhatsAppSend}
+                  onClick={handleSaveReport}
+                  disabled={saving || Boolean(savedReport)}
+                  className="clay-btn-dark flex min-h-[48px] cursor-pointer items-center justify-center gap-2 px-4 py-3 text-xs font-bold disabled:opacity-60"
+                >
+                  {saving ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                  {savedReport ? `Saved (${savedReport.id})` : 'Save Report'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleOpenWhatsApp}
                   className="clay-btn-whatsapp flex min-h-[48px] flex-1 cursor-pointer items-center justify-center gap-2 px-5 py-3 text-sm font-bold"
                 >
                   <Send className="h-4 w-4" />
-                  {location.municipalWhatsapp
-                    ? `Send to ${location.municipalCorporation.split('(')[0].trim()} on WhatsApp`
-                    : 'Open in WhatsApp & Pick Recipient'}
+                  Open in WhatsApp
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleEmailShare}
+                  className="clay-btn inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 px-4 py-3 text-xs font-bold text-[#3E2723]"
+                >
+                  <Mail className="h-4 w-4" />
+                  Email
                 </button>
 
                 {typeof navigator !== 'undefined' && 'share' in navigator && (
                   <button
                     type="button"
                     onClick={handleNativeShare}
-                    className="clay-btn inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-slate-900"
+                    className="clay-btn inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-1.5 px-4 py-3 text-xs font-bold text-[#3E2723]"
                   >
                     <Share2 className="h-4 w-4" />
-                    Share Photo + Text
+                    Share
                   </button>
                 )}
               </div>

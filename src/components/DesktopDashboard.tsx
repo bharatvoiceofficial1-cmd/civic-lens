@@ -1,50 +1,92 @@
 import {
-  AlertTriangle,
   Building2,
   CheckCircle2,
   Clock,
-  ExternalLink,
   MapPin,
-  Phone,
+  RefreshCw,
   Search,
   ShieldAlert,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import type { CivicReport } from '../types/civic';
+import { getOfflineDrafts, syncOfflineDrafts } from '../services/offlineDraftService';
+import { updateComplaintStatusOnBackend } from '../services/openMindAiService';
+import type { CivicReport, ComplaintStatus } from '../types/civic';
 
 interface DesktopDashboardProps {
   reports: CivicReport[];
-  onUpdateStatus: (id: string, status: CivicReport['status']) => void;
+  loading: boolean;
+  onRefresh: () => void;
 }
 
-export function DesktopDashboard({ reports, onUpdateStatus }: DesktopDashboardProps) {
+const ALL_STATUSES: ComplaintStatus[] = [
+  'Draft',
+  'Ready to Share',
+  'Opened in WhatsApp',
+  'Submitted (Verified)',
+  'Acknowledged',
+  'In Progress',
+  'Resolved',
+  'Rejected',
+];
+
+export function DesktopDashboard({ reports, loading, onRefresh }: DesktopDashboardProps) {
   const [query, setQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('');
   const [selectedReport, setSelectedReport] = useState<CivicReport | null>(reports[0] || null);
+  const [syncing, setSyncing] = useState(false);
+
+  const offlineDrafts = getOfflineDrafts();
 
   const filteredReports = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return reports;
-    return reports.filter(
-      (r) =>
-        r.analysis.issue_title.toLowerCase().includes(q) ||
-        r.analysis.responsible_department.toLowerCase().includes(q) ||
-        r.location.address.toLowerCase().includes(q) ||
-        r.location.ward.toLowerCase().includes(q) ||
-        (r.location.roadRecord?.contractorName.toLowerCase().includes(q) ?? false)
-    );
-  }, [reports, query]);
+    return reports.filter((r) => {
+      if (statusFilter && r.status !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        r.id.toLowerCase().includes(q) ||
+        r.issue_title.toLowerCase().includes(q) ||
+        r.issue_category.toLowerCase().includes(q) ||
+        r.address.toLowerCase().includes(q) ||
+        r.ward.toLowerCase().includes(q)
+      );
+    });
+  }, [reports, query, statusFilter]);
 
   const stats = useMemo(() => {
     const total = reports.length;
-    const warrantyFlags = reports.filter((r) => r.analysis.warranty_flag).length;
-    const sent = reports.filter((r) => r.status === 'Sent via WhatsApp').length;
+    const submitted = reports.filter((r) => r.status === 'Submitted (Verified)').length;
+    const inProgress = reports.filter(
+      (r) => r.status === 'Acknowledged' || r.status === 'In Progress'
+    ).length;
     const resolved = reports.filter((r) => r.status === 'Resolved').length;
-    return { total, warrantyFlags, sent, resolved };
+    return { total, submitted, inProgress, resolved };
   }, [reports]);
+
+  const handleSyncOffline = async () => {
+    setSyncing(true);
+    try {
+      await syncOfflineDrafts();
+      onRefresh();
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  const handleStatusChange = async (id: string, nextStatus: ComplaintStatus) => {
+    try {
+      await updateComplaintStatusOnBackend(id, nextStatus, `Status updated to ${nextStatus}`);
+      onRefresh();
+      if (selectedReport?.id === id) {
+        setSelectedReport({ ...selectedReport, status: nextStatus });
+      }
+    } catch {
+      // Handle silently or show toast
+    }
+  };
 
   return (
     <div className="space-y-6">
-      {/* Real Session Ledger Summary (Zero Fake Metrics) */}
+      {/* Real Backend Statistics */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         <div className="clay-card p-6 md:col-span-5">
           <div className="flex items-center justify-between">
@@ -54,66 +96,103 @@ export function DesktopDashboard({ reports, onUpdateStatus }: DesktopDashboardPr
             <ShieldAlert className="h-5 w-5 text-[#5D3A2E]" />
           </div>
           <div className="mt-4 flex items-baseline gap-3">
-            <span className="font-display text-4xl font-bold text-slate-950">{stats.total}</span>
-            <span className="text-sm font-bold text-slate-700">Reports Logged on Device</span>
+            <span className="font-display text-4xl font-bold text-[#2B1D19]">{stats.total}</span>
+            <span className="text-sm font-bold text-[#6D4C41]">Verified Backend Reports</span>
           </div>
-          <p className="mt-2 text-xs leading-relaxed text-slate-600">
-            Displays only real reports created in this app. Every entry binds photo evidence, GPS coordinates, and municipal dispatch status.
+          <p className="mt-2 text-xs leading-relaxed text-[#6D4C41]">
+            All statistics reflect real persisted reports in the backend database.
           </p>
         </div>
 
         <div className="clay-card p-5 md:col-span-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
-            DLP Warranty Flags
+          <span className="text-xs font-bold uppercase tracking-wider text-[#6D4C41]">
+            Submitted (Verified)
           </span>
-          <p className="mt-3 font-display text-3xl font-bold text-slate-950">
-            {stats.warrantyFlags}
+          <p className="mt-3 font-display text-3xl font-bold text-[#5D3A2E]">
+            {stats.submitted}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
-            Reported on roads within contractor warranty
-          </p>
+          <p className="mt-1 text-xs text-[#6D4C41]">Confirmed sent by citizen</p>
         </div>
 
         <div className="clay-card p-5 md:col-span-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-            Dispatched
+          <span className="text-xs font-bold uppercase tracking-wider text-[#6D4C41]">
+            In Progress
           </span>
-          <p className="mt-3 font-display text-3xl font-bold text-[#5D3A2E]">{stats.sent}</p>
-          <p className="mt-1 text-xs text-slate-600">Sent via WhatsApp</p>
+          <p className="mt-3 font-display text-3xl font-bold text-amber-800">{stats.inProgress}</p>
+          <p className="mt-1 text-xs text-[#6D4C41]">Active municipal work</p>
         </div>
 
         <div className="clay-card p-5 md:col-span-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
+          <span className="text-xs font-bold uppercase tracking-wider text-[#6D4C41]">
             Resolved
           </span>
           <p className="mt-3 font-display text-3xl font-bold text-emerald-700">{stats.resolved}</p>
-          <p className="mt-1 text-xs text-slate-600">Verified fixed</p>
+          <p className="mt-1 text-xs text-[#6D4C41]">Confirmed resolved</p>
         </div>
       </div>
 
-      {/* Main Split: Feed + Inspector */}
+      {offlineDrafts.length > 0 && (
+        <div className="clay-card flex flex-wrap items-center justify-between gap-3 p-4">
+          <p className="text-xs font-bold text-amber-900">
+            {offlineDrafts.length} offline draft(s) waiting to sync to backend.
+          </p>
+          <button
+            type="button"
+            onClick={handleSyncOffline}
+            disabled={syncing}
+            className="clay-btn-primary inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? 'Syncing...' : 'Sync Now'}
+          </button>
+        </div>
+      )}
+
+      {/* Main Split: List + Timeline Inspector */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="clay-card p-5 lg:col-span-7">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <h2 className="text-lg font-bold text-slate-950">Logged Reports</h2>
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-slate-500" />
-              <input
-                type="text"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search ward, contractor, issue..."
-                className="neu-inset min-h-[40px] w-full py-2 pr-3 pl-9 text-xs text-slate-950 outline-none focus:ring-2 focus:ring-sky-700/30"
-              />
+            <h2 className="text-lg font-bold text-[#2B1D19]">Tracked Complaints</h2>
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="relative w-full sm:w-48">
+                <Search className="pointer-events-none absolute top-3 left-3 h-4 w-4 text-[#6D4C41]" />
+                <input
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search ID, ward, issue..."
+                  className="neu-inset min-h-[40px] w-full py-2 pr-3 pl-9 text-xs text-[#2B1D19] outline-none"
+                />
+              </div>
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                className="neu-inset min-h-[40px] cursor-pointer px-2.5 text-xs font-bold text-[#2B1D19]"
+              >
+                <option value="">All Statuses</option>
+                {ALL_STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={onRefresh}
+                className="clay-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#3E2723]"
+                aria-label="Refresh reports"
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+              </button>
             </div>
           </div>
 
           <div className="mt-4 space-y-3">
             {filteredReports.length === 0 ? (
               <div className="neu-inset py-12 text-center">
-                <p className="text-sm font-bold text-slate-700">No reports logged yet.</p>
-                <p className="mt-1 text-xs text-slate-600">
-                  Capture a civic issue in the Citizen Reporter tab to see it tracked here.
+                <p className="text-sm font-bold text-[#4E342E]">No complaints found.</p>
+                <p className="mt-1 text-xs text-[#6D4C41]">
+                  Submit a report from the Citizen Reporter tab to track its progress here.
                 </p>
               </div>
             ) : (
@@ -129,37 +208,25 @@ export function DesktopDashboard({ reports, onUpdateStatus }: DesktopDashboardPr
                     }`}
                   >
                     <img
-                      src={report.imageUrl}
-                      alt={report.analysis.issue_title}
-                      className="h-14 w-14 shrink-0 rounded-xl border border-slate-300 object-cover"
+                      src={report.image_url}
+                      alt={report.issue_title}
+                      className="h-14 w-14 shrink-0 rounded-xl border border-stone-300 object-cover"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-sm font-bold text-slate-950">
-                          {report.analysis.issue_title}
+                        <span className="truncate text-sm font-bold text-[#2B1D19]">
+                          {report.issue_title}
                         </span>
-                        <span
-                          className={`shrink-0 rounded-lg px-2.5 py-0.5 text-[10px] font-bold ${
-                            report.status === 'Resolved'
-                              ? 'bg-emerald-100 text-emerald-900'
-                              : report.status === 'Sent via WhatsApp'
-                              ? 'bg-sky-100 text-sky-900'
-                              : 'bg-slate-200 text-slate-800'
-                          }`}
-                        >
+                        <span className="shrink-0 rounded-lg bg-stone-200 px-2.5 py-0.5 text-[10px] font-bold text-[#3E2723]">
                           {report.status}
                         </span>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-slate-600">
-                        {report.location.ward} · {report.analysis.responsible_department}
+                      <p className="mt-0.5 truncate text-xs text-[#6D4C41]">
+                        {report.issue_category} · {report.ward}
                       </p>
-                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
-                        <span className="font-mono">{report.id}</span>
-                        {report.location.roadRecord && (
-                          <span className="font-bold text-slate-800">
-                            · {report.location.roadRecord.contractorName}
-                          </span>
-                        )}
+                      <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-[#6D4C41]">
+                        <span>{report.id}</span>
+                        <span>· {report.source_type === 'ai-generated' ? 'AI' : 'Manual'}</span>
                       </div>
                     </div>
                   </button>
@@ -169,106 +236,103 @@ export function DesktopDashboard({ reports, onUpdateStatus }: DesktopDashboardPr
           </div>
         </div>
 
-        {/* Right Inspector Panel */}
+        {/* Right Inspector & Timeline */}
         <div className="clay-card p-5 lg:col-span-5">
           {selectedReport ? (
             <div className="space-y-4">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="font-mono text-xs text-slate-600">{selectedReport.id}</span>
-                  <h3 className="text-lg font-bold text-slate-950">
-                    {selectedReport.analysis.issue_title}
+                  <span className="font-mono text-xs text-[#6D4C41]">{selectedReport.id}</span>
+                  <h3 className="text-lg font-bold text-[#2B1D19]">
+                    {selectedReport.issue_title}
                   </h3>
                 </div>
                 <select
                   value={selectedReport.status}
                   onChange={(e) =>
-                    onUpdateStatus(
+                    handleStatusChange(
                       selectedReport.id,
-                      e.target.value as CivicReport['status']
+                      e.target.value as ComplaintStatus
                     )
                   }
-                  className="neu-inset min-h-[38px] cursor-pointer px-2.5 py-1 text-xs font-bold text-slate-900 outline-none"
+                  className="neu-inset min-h-[38px] cursor-pointer px-2.5 py-1 text-xs font-bold text-[#2B1D19] outline-none"
                 >
-                  <option value="Drafted">Drafted</option>
-                  <option value="Sent via WhatsApp">Sent via WhatsApp</option>
-                  <option value="Resolved">Resolved</option>
+                  {ALL_STATUSES.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
                 </select>
               </div>
 
               <div className="neu-inset overflow-hidden p-1.5">
                 <img
-                  src={selectedReport.imageUrl}
-                  alt={selectedReport.analysis.issue_title}
+                  src={selectedReport.image_url}
+                  alt={selectedReport.issue_title}
                   className="h-44 w-full rounded-xl object-cover"
                 />
               </div>
 
               <div className="neu-inset space-y-2 p-3.5 text-xs">
                 <div className="flex items-start gap-2">
-                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-700" />
-                  <span className="text-slate-900">{selectedReport.location.address}</span>
+                  <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#5D3A2E]" />
+                  <span className="text-[#2B1D19]">{selectedReport.address}</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Building2 className="h-3.5 w-3.5 shrink-0 text-slate-600" />
-                  <span className="font-bold text-slate-900">
-                    {selectedReport.location.municipalCorporation}
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-[#6D4C41]" />
+                  <span className="font-bold text-[#2B1D19]">
+                    {selectedReport.municipal_authority} ({selectedReport.responsible_department})
                   </span>
                 </div>
-                {selectedReport.location.roadRecord && (
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-300/60 pt-2">
-                    <span className="font-bold text-slate-950">
-                      {selectedReport.location.roadRecord.contractorName}
-                    </span>
-                    <span className="inline-flex items-center gap-1 font-mono text-slate-700">
-                      <Phone className="h-3 w-3" />
-                      {selectedReport.location.roadRecord.contractorPhone}
-                    </span>
-                  </div>
-                )}
               </div>
 
-              {selectedReport.analysis.warranty_flag && (
-                <div className="flex items-center gap-2 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-bold text-amber-950">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
-                  Road is within Defect Liability Period. Contractor liable for repair.
+              {/* Status Timeline */}
+              <div>
+                <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-[#4E342E]">
+                  Verified Status Timeline
+                </h4>
+                <div className="neu-inset space-y-2.5 p-3.5">
+                  {selectedReport.history?.map((h, idx) => (
+                    <div key={`${h.changed_at}-${idx}`} className="flex items-start gap-2.5 text-xs">
+                      {h.status === 'Resolved' ? (
+                        <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-700" />
+                      ) : (
+                        <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#5D3A2E]" />
+                      )}
+                      <div>
+                        <p className="font-bold text-[#2B1D19]">{h.status}</p>
+                        {h.note && <p className="text-[#6D4C41]">{h.note}</p>}
+                        <p className="font-mono text-[10px] text-[#6D4C41]">
+                          {new Date(h.changed_at).toLocaleString()}
+                        </p>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Citizen Resolution Verification */}
+              {selectedReport.status === 'Resolved' && (
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs text-emerald-950">
+                  <p className="font-bold">Resolution Verification</p>
+                  <p className="mt-1">
+                    If the work is incomplete on the ground, you can reopen this complaint.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => handleStatusChange(selectedReport.id, 'In Progress')}
+                    className="clay-btn mt-2 min-h-[36px] cursor-pointer px-3 py-1 text-xs font-bold text-[#3E2723]"
+                  >
+                    Reopen Complaint
+                  </button>
                 </div>
               )}
-
-              <div>
-                <div className="mb-1.5 flex items-center justify-between text-xs font-bold text-slate-600">
-                  <span>Application ({selectedReport.analysis.application_language})</span>
-                  <span className="inline-flex items-center gap-1">
-                    {selectedReport.status === 'Resolved' ? (
-                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
-                    ) : (
-                      <Clock className="h-3.5 w-3.5 text-sky-700" />
-                    )}
-                    {new Date(selectedReport.createdAt).toLocaleString()}
-                  </span>
-                </div>
-                <pre className="neu-inset max-h-48 overflow-y-auto whitespace-pre-wrap p-3 font-sans text-xs leading-relaxed text-slate-900">
-                  {selectedReport.analysis.whatsapp_application_text}
-                </pre>
-              </div>
-
-              <a
-                href={`https://wa.me/${selectedReport.location.municipalWhatsapp.replace(/\D/g, '')}?text=${encodeURIComponent(
-                  selectedReport.analysis.whatsapp_application_text
-                )}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="clay-btn-dark inline-flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Open in WhatsApp
-              </a>
             </div>
           ) : (
             <div className="neu-inset py-12 text-center">
-              <p className="text-sm font-bold text-slate-700">No report selected</p>
-              <p className="mt-1 text-xs text-slate-600">
-                Select a logged report on the left to inspect its details.
+              <p className="text-sm font-bold text-[#4E342E]">No report selected</p>
+              <p className="mt-1 text-xs text-[#6D4C41]">
+                Select a complaint on the left to view its verified timeline.
               </p>
             </div>
           )}

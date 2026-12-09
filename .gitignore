@@ -12,6 +12,12 @@ dist
 dist-ssr
 *.local
 
+# Backend secrets, database, and uploaded evidence
+.env
+server/.env
+server/data/
+server/uploads/
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

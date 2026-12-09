@@ -1,11 +1,16 @@
-export interface RoadContractorRecord {
-  roadName: string;
-  roadBuiltDate: string;
-  warrantyYears: number;
-  contractorName: string;
-  contractorPhone: string;
-  tenderId: string;
-}
+export type ComplaintStatus =
+  | 'Draft'
+  | 'Ready to Share'
+  | 'Opened in WhatsApp'
+  | 'Submitted (Verified)'
+  | 'Acknowledged'
+  | 'In Progress'
+  | 'Resolved'
+  | 'Rejected';
+
+export type SeverityLevel = 'Low' | 'Medium' | 'High' | 'Critical';
+
+export type AnalysisSourceType = 'ai-generated' | 'manual';
 
 export interface CivicLocation {
   latitude: number;
@@ -13,32 +18,65 @@ export interface CivicLocation {
   address: string;
   ward: string;
   city: string;
-  municipalCorporation: string;
-  municipalWhatsapp: string;
-  roadRecord: RoadContractorRecord | null;
+  state: string;
+  municipalAuthority: string;
+  authorityVerified: boolean;
+  officialPhone: string | null;
+  officialEmail: string | null;
+  officialPortalUrl: string | null;
+  authoritySource: string | null;
+  authorityLastVerifiedAt: string | null;
+  authorityNotice: string | null;
 }
 
-export type SeverityLevel = 'Low' | 'Medium' | 'High' | 'Critical';
-
-export interface OpenMindAnalysisResult {
+export interface CivicAnalysisResult {
   is_valid_civic_issue: boolean;
   rejection_reason: string | null;
+  issue_category: string;
   issue_title: string;
   issue_description: string;
-  responsible_department: string;
+  category_reasoning: string;
   severity: SeverityLevel;
-  safety_hazard_note: string | null;
-  warranty_flag: boolean;
+  confidence_score: number;
+  responsible_department: string;
+  suggested_solution: string;
+  estimated_urgency: string;
   application_language: string;
   whatsapp_application_text: string;
+  source_type: AnalysisSourceType;
+}
+
+export interface StatusHistoryItem {
+  status: ComplaintStatus;
+  note: string | null;
+  changed_at: string;
 }
 
 export interface CivicReport {
   id: string;
-  createdAt: string;
-  imageUrl: string;
-  location: CivicLocation;
-  analysis: OpenMindAnalysisResult;
-  status: 'Drafted' | 'Sent via WhatsApp' | 'Resolved';
-  mode: 'live-gemini' | 'demo-simulation';
+  created_at: string;
+  updated_at: string;
+  image_url: string;
+  latitude: number;
+  longitude: number;
+  address: string;
+  ward: string;
+  city: string;
+  municipal_authority: string;
+  authority_verified: boolean;
+  issue_category: string;
+  issue_title: string;
+  issue_description: string;
+  category_reasoning: string;
+  severity: SeverityLevel;
+  confidence_score: number;
+  responsible_department: string;
+  suggested_solution: string;
+  estimated_urgency: string;
+  source_type: AnalysisSourceType;
+  application_language: string;
+  whatsapp_application_text: string;
+  status: ComplaintStatus;
+  history: StatusHistoryItem[];
+  isOfflineDraft?: boolean;
 }
