@@ -78,6 +78,36 @@ Return ONLY valid JSON matching this exact schema:
   "disclaimer": "General educational information only. Always consult a licensed doctor or pharmacist before taking any medication."
 }`;
 
+const MISSING_CHILD_SYSTEM_PROMPT = `You are SafeGuard AI, an emergency Lost Child Assistance & Police Alert Drafting AI inside CivicLens AI.
+
+You will receive:
+1. A photograph of a found/lost child uploaded by a citizen.
+2. Details gathered from the child or observed by the citizen (such as spoken words, clothing, landmarks, or approximate age).
+3. The citizen's saved GPS location (address, ward, city, state) and timestamp.
+4. The preferred language for the generated police application and alert paragraph.
+
+Strict accuracy & child-safety rules:
+1. Analyze the photograph carefully and objectively: describe visible clothing, colors, distinguishing accessories, and approximate age range ONLY as visual observations.
+2. Combine the visual details with the exact information entered by the citizen and the GPS location/time.
+3. NEVER invent a child's name, parent's name, or phone number if unknown. Explicitly state "Unknown" where details are not provided.
+4. Draft:
+   - "police_application_letter": A formal, urgent police application addressed to the Officer-in-Charge / Emergency Response 112 & Childline 1098, in the requested language.
+   - "whatsapp_alert_text": A concise, high-clarity paragraph alert ready to send via WhatsApp or Share, including location, time, appearance, and child-provided details.
+5. If the image does not show a person/child or is completely unreadable, set "is_valid_photo" to false and explain politely in "rejection_reason".
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "is_valid_photo": true,
+  "rejection_reason": null,
+  "observed_appearance": "Objective description of clothing, colors, and visible features",
+  "approximate_age_range": "e.g., Approx. 5-7 years (visual estimate only)",
+  "gathered_information_summary": "Summary of what the child/citizen reported",
+  "urgency_level": "Immediate Emergency",
+  "recommended_helplines": ["112 (Emergency Police)", "1098 (Childline India)"],
+  "police_application_letter": "Full formal police application letter in the requested language",
+  "whatsapp_alert_text": "Concise paragraph alert ready for WhatsApp / Share"
+}`;
+
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
@@ -241,6 +271,87 @@ export default {
                     },
                     {
                       text: `Identify this medicine and respond in ${body.language || 'English'} using the required JSON schema.`,
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.2,
+              },
+            }),
+          }
+        );
+
+        if (!geminiRes.ok) {
+          const detail = await geminiRes.text();
+          return json(
+            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
+            502
+          );
+        }
+
+        const payload = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          return json({ error: 'AI returned an empty response.' }, 502);
+        }
+        return json(JSON.parse(rawText));
+      }
+
+      if (request.method === 'POST' && path === '/api/analyze-missing-child') {
+        const apiKey = env.GEMINI_API_KEY?.trim();
+        if (!apiKey) {
+          return json({ error: 'AI service key is not configured on the server yet.' }, 503);
+        }
+        const body = (await request.json()) as {
+          imageBase64?: string;
+          mimeType?: string;
+          childDetails?: string;
+          location?: Record<string, unknown>;
+          language?: string;
+        };
+        if (!body.imageBase64) {
+          return json({ error: 'imageBase64 is required.' }, 400);
+        }
+        const cleanBase64 = body.imageBase64.includes(',')
+          ? body.imageBase64.split(',')[1]
+          : body.imageBase64;
+
+        const contextPayload = {
+          preferred_language: body.language || 'English',
+          timestamp: new Date().toISOString(),
+          citizen_gathered_details: body.childDetails || 'Child could not provide name or parent phone number.',
+          location: body.location || null,
+        };
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+            apiKey
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: MISSING_CHILD_SYSTEM_PROMPT }] },
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      inline_data: {
+                        mime_type: body.mimeType || 'image/jpeg',
+                        data: cleanBase64,
+                      },
+                    },
+                    {
+                      text: `Analyze this lost/found child photograph and citizen notes, and return the required JSON response:\n${JSON.stringify(
+                        contextPayload,
+                        null,
+                        2
+                      )}`,
                     },
                   ],
                 },

@@ -106,3 +106,15 @@ export interface NearbyPharmacy {
   distance_km: number;
   google_maps_url: string;
 }
+
+export interface MissingChildAlertResult {
+  is_valid_photo: boolean;
+  rejection_reason: string | null;
+  observed_appearance: string;
+  approximate_age_range: string;
+  gathered_information_summary: string;
+  urgency_level: string;
+  recommended_helplines: string[];
+  police_application_letter: string;
+  whatsapp_alert_text: string;
+}

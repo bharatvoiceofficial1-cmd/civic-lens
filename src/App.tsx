@@ -5,6 +5,7 @@ import {
   Server,
   ShieldAlert,
   Smartphone,
+  UserCheck,
   Wifi,
   WifiOff,
   X,
@@ -12,6 +13,7 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { DesktopDashboard } from './components/DesktopDashboard';
 import { LocationSetupModal } from './components/LocationSetupModal';
+import { LostChildAlert } from './components/LostChildAlert';
 import { MedicineScanner } from './components/MedicineScanner';
 import { MobileReporter } from './components/MobileReporter';
 import { syncOfflineDrafts } from './services/offlineDraftService';
@@ -26,7 +28,7 @@ import type { CivicLocation, CivicReport } from './types/civic';
 const SAVED_LOCATION_KEY = 'civiclens_saved_location_v1';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<'mobile' | 'medicine' | 'desktop'>('mobile');
+  const [activeTab, setActiveTab] = useState<'mobile' | 'medicine' | 'child' | 'desktop'>('mobile');
   const [reports, setReports] = useState<CivicReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
   const [backendStatus, setBackendStatus] = useState<{
@@ -141,6 +143,18 @@ export function App() {
               </button>
               <button
                 type="button"
+                onClick={() => setActiveTab('child')}
+                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
+                  activeTab === 'child'
+                    ? 'clay-btn text-[#3E2723]'
+                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
+                }`}
+              >
+                <UserCheck className="h-3.5 w-3.5" />
+                Child Alert (112)
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('desktop')}
                 className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
                   activeTab === 'desktop'
@@ -199,6 +213,11 @@ export function App() {
             savedLocation={savedLocation}
             onOpenLocationModal={() => setShowLocationModal(true)}
           />
+        ) : activeTab === 'child' ? (
+          <LostChildAlert
+            savedLocation={savedLocation}
+            onOpenLocationModal={() => setShowLocationModal(true)}
+          />
         ) : (
           <DesktopDashboard
             reports={reports}
@@ -211,13 +230,13 @@ export function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-3 py-2.5 backdrop-blur-md md:hidden"
+        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-2 py-2.5 backdrop-blur-md md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-3 gap-2">
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('mobile')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition-all ${
+            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
               activeTab === 'mobile'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
@@ -229,7 +248,7 @@ export function App() {
           <button
             type="button"
             onClick={() => setActiveTab('medicine')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition-all ${
+            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
               activeTab === 'medicine'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
@@ -240,8 +259,20 @@ export function App() {
           </button>
           <button
             type="button"
+            onClick={() => setActiveTab('child')}
+            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
+              activeTab === 'child'
+                ? 'clay-btn text-[#4E342E]'
+                : 'text-[#6D4C41] hover:text-[#2B1D19]'
+            }`}
+          >
+            <UserCheck className="h-4 w-4" />
+            112 Alert
+          </button>
+          <button
+            type="button"
             onClick={() => setActiveTab('desktop')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[11px] font-bold transition-all ${
+            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
               activeTab === 'desktop'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'

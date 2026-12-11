@@ -4,6 +4,7 @@ import type {
   CivicReport,
   ComplaintStatus,
   MedicineAnalysisResult,
+  MissingChildAlertResult,
   NearbyPharmacy,
 } from '../types/civic';
 
@@ -237,4 +238,33 @@ export async function fetchNearbyPharmacies(
     source: string;
     notice?: string;
   };
+}
+
+export async function analyzeMissingChildViaBackend(params: {
+  imageBase64: string;
+  mimeType: string;
+  childDetails: string;
+  location: CivicLocation | null;
+  language: string;
+}): Promise<MissingChildAlertResult> {
+  const res = await fetch(`${getApiBaseUrl()}/api/analyze-missing-child`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(
+      typeof data.error === 'string'
+        ? data.error
+        : `Lost child alert generation failed (HTTP ${res.status}).`
+    );
+  }
+
+  if (typeof data.is_valid_photo !== 'boolean') {
+    throw new Error('Unexpected response from SafeGuard AI.');
+  }
+
+  return data as unknown as MissingChildAlertResult;
 }
