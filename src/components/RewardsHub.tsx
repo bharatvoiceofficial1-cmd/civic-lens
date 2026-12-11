@@ -71,7 +71,7 @@ export function RewardsHub({
             <p className="text-xs text-[#6D4C41]">
               {authSession
                 ? authSession.user.email
-                : 'Sign in with Google to sync your identity & certificate name'}
+                : 'Log in or sign up to sync your identity & certificate name'}
             </p>
           </div>
         </div>
@@ -80,7 +80,7 @@ export function RewardsHub({
           onClick={onOpenAuthModal}
           className="clay-btn-primary min-h-[40px] cursor-pointer px-4 py-2 text-xs font-bold"
         >
-          {authSession ? 'Manage Google Account' : 'Sign in with Google'}
+          {authSession ? 'Manage Account' : 'Log In / Sign Up'}
         </button>
       </div>
 

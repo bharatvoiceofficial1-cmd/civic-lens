@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS users (
   email TEXT NOT NULL,
   name TEXT NOT NULL,
   picture TEXT,
+  password_hash TEXT,
   created_at TEXT NOT NULL,
   last_login_at TEXT NOT NULL
 );

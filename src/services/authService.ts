@@ -90,3 +90,54 @@ export async function loginWithGoogleToken(params: {
   saveAuthSession(session);
   return session;
 }
+
+export async function registerWithEmail(params: {
+  name: string;
+  email: string;
+  password: string;
+}): Promise<AuthSession> {
+  const res = await fetch(`${getApiBaseUrl()}/api/auth/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as {
+    token?: string;
+    user?: AuthUser;
+    error?: string;
+  };
+
+  if (!res.ok || !data.token || !data.user) {
+    throw new Error(data.error || `Sign up failed (HTTP ${res.status}).`);
+  }
+
+  const session: AuthSession = { token: data.token, user: data.user };
+  saveAuthSession(session);
+  return session;
+}
+
+export async function loginWithEmail(params: {
+  email: string;
+  password: string;
+}): Promise<AuthSession> {
+  const res = await fetch(`${getApiBaseUrl()}/api/auth/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  const data = (await res.json().catch(() => ({}))) as {
+    token?: string;
+    user?: AuthUser;
+    error?: string;
+  };
+
+  if (!res.ok || !data.token || !data.user) {
+    throw new Error(data.error || `Login failed (HTTP ${res.status}).`);
+  }
+
+  const session: AuthSession = { token: data.token, user: data.user };
+  saveAuthSession(session);
+  return session;
+}

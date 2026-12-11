@@ -169,6 +169,22 @@ async function verifySessionToken(
   return parsed;
 }
 
+async function hashPassword(password: string, salt: string): Promise<string> {
+  const data = new TextEncoder().encode(`${salt}:${password}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  const hex = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return `${salt}$${hex}`;
+}
+
+async function verifyPassword(password: string, stored: string): Promise<boolean> {
+  const [salt] = stored.split('$');
+  if (!salt) return false;
+  const computed = await hashPassword(password, salt);
+  return computed === stored;
+}
+
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
     status,
@@ -194,6 +210,99 @@ export default {
           ok: true,
           aiConfigured: Boolean(env.GEMINI_API_KEY?.trim()),
           timestamp: new Date().toISOString(),
+        });
+      }
+
+      if (request.method === 'POST' && path === '/api/auth/register') {
+        const body = (await request.json()) as {
+          name?: string;
+          email?: string;
+          password?: string;
+        };
+        const name = (body.name || '').trim();
+        const email = (body.email || '').trim().toLowerCase();
+        const password = body.password || '';
+
+        if (!name || !email || !email.includes('@')) {
+          return json({ error: 'Valid name and email are required.' }, 400);
+        }
+        if (password.length < 6) {
+          return json({ error: 'Password must be at least 6 characters.' }, 400);
+        }
+
+        const existing = await env.DB.prepare(
+          `SELECT id FROM users WHERE lower(email) = ?`
+        )
+          .bind(email)
+          .first();
+        if (existing) {
+          return json({ error: 'An account with this email already exists. Please log in.' }, 409);
+        }
+
+        const userId = `USR-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+        const salt = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+        const passwordHash = await hashPassword(password, salt);
+        const nowIso = new Date().toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO users (id, google_sub, email, name, picture, password_hash, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+          .bind(userId, `email:${email}`, email, name, null, passwordHash, nowIso, nowIso)
+          .run();
+
+        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
+        const token = await signSessionToken(
+          { sub: userId, email, name, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 },
+          secret
+        );
+
+        return json({ token, user: { id: userId, email, name, picture: null } }, 201);
+      }
+
+      if (request.method === 'POST' && path === '/api/auth/login') {
+        const body = (await request.json()) as { email?: string; password?: string };
+        const email = (body.email || '').trim().toLowerCase();
+        const password = body.password || '';
+
+        if (!email || !password) {
+          return json({ error: 'Email and password are required.' }, 400);
+        }
+
+        const row = await env.DB.prepare(
+          `SELECT * FROM users WHERE lower(email) = ? LIMIT 1`
+        )
+          .bind(email)
+          .first<{
+            id: string;
+            email: string;
+            name: string;
+            picture: string | null;
+            password_hash: string | null;
+          }>();
+
+        if (!row || !row.password_hash) {
+          return json({ error: 'Invalid email or password.' }, 401);
+        }
+
+        const valid = await verifyPassword(password, row.password_hash);
+        if (!valid) {
+          return json({ error: 'Invalid email or password.' }, 401);
+        }
+
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(`UPDATE users SET last_login_at = ? WHERE id = ?`)
+          .bind(nowIso, row.id)
+          .run();
+
+        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
+        const token = await signSessionToken(
+          { sub: row.id, email: row.email, name: row.name, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 },
+          secret
+        );
+
+        return json({
+          token,
+          user: { id: row.id, email: row.email, name: row.name, picture: row.picture },
         });
       }
 
