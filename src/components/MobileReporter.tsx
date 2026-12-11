@@ -546,12 +546,12 @@ export function MobileReporter({
             <p className="mt-2 text-xs font-bold text-red-700">{locationError}</p>
           )}
 
-          <div className="neu-inset mt-4 space-y-3 p-4 text-xs">
+          <div className="neu-inset mt-4 space-y-3 p-4 text-sm">
             <div className="flex items-start gap-2.5">
               <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#5D3A2E]" />
               <div className="min-w-0">
                 <p className="font-bold text-[#2B1D19]">{location.address}</p>
-                <p className="mt-0.5 font-mono text-[11px] text-[#6D4C41]">
+                <p className="mt-0.5 font-mono text-xs text-[#6D4C41]">
                   {location.latitude.toFixed(5)}, {location.longitude.toFixed(5)} · {location.ward}
                 </p>
               </div>
@@ -573,16 +573,16 @@ export function MobileReporter({
                   </span>
                 </div>
                 {(manualRecipientPhone || location.officialPhone) && (
-                  <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2">
+                  <div className="mt-2.5 flex flex-col gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 p-3 sm:flex-row sm:items-center sm:justify-between">
                     <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-emerald-800">
                         Municipal Support / WhatsApp
                       </p>
-                      <p className="font-mono text-xs font-bold text-emerald-950">
+                      <p className="font-mono text-sm font-bold text-emerald-950">
                         +{(manualRecipientPhone || location.officialPhone || '').replace(/\D/g, '')}
                       </p>
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="grid grid-cols-2 gap-2 sm:flex sm:items-center">
                       <button
                         type="button"
                         onClick={async () => {
@@ -591,20 +591,20 @@ export function MobileReporter({
                           setCopied(true);
                           setTimeout(() => setCopied(false), 1800);
                         }}
-                        className="clay-btn inline-flex min-h-[34px] cursor-pointer items-center gap-1 px-2.5 py-1 text-[11px] font-bold text-[#3E2723]"
+                        className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
                         title="Copy municipal number"
                       >
-                        <Copy className="h-3 w-3" />
+                        <Copy className="h-3.5 w-3.5" />
                         Copy
                       </button>
                       <a
                         href={`https://wa.me/${(manualRecipientPhone || location.officialPhone || '').replace(/\D/g, '')}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="clay-btn-whatsapp inline-flex min-h-[34px] items-center gap-1 px-2.5 py-1 text-[11px] font-bold"
+                        className="clay-btn-whatsapp inline-flex min-h-[42px] items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold"
                         title="Open municipal WhatsApp chat"
                       >
-                        <Send className="h-3 w-3" />
+                        <Send className="h-3.5 w-3.5" />
                         Open Chat
                       </a>
                     </div>

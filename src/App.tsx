@@ -117,19 +117,19 @@ export function App() {
   const remainingCredits = getRemainingCredits(rewardState);
 
   return (
-    <div className="min-h-screen bg-[#F6F1EC] pb-24 text-[#2B1D19] md:pb-10">
+    <div className="min-h-screen bg-[#F6F1EC] pb-28 text-[#2B1D19] md:pb-10">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[#E5DDD4] bg-[#F6F1EC]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-3">
-            <div className="clay-btn-dark flex h-11 w-11 items-center justify-center text-amber-300">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
+          <div className="flex items-center gap-2.5">
+            <div className="clay-btn-dark flex h-10 w-10 shrink-0 items-center justify-center text-amber-300 sm:h-11 sm:w-11">
               <ShieldAlert className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="font-display text-lg font-bold tracking-tight text-[#2B1D19]">
+              <h1 className="font-display text-base font-bold tracking-tight text-[#2B1D19] sm:text-lg">
                 CivicLens AI
               </h1>
-              <p className="text-xs text-[#6D4C41]">
+              <p className="hidden text-xs text-[#6D4C41] sm:block">
                 Civic &amp; Health Accountability
               </p>
             </div>
@@ -202,21 +202,21 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('rewards')}
-              className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1 px-2.5 py-1.5 font-mono text-xs font-bold text-[#3E2723]"
+              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 font-mono text-xs font-bold text-[#3E2723]"
               title="Daily Credits Remaining"
             >
-              <Coins className="h-3.5 w-3.5 text-amber-700" />
-              <span>{remainingCredits === null ? 'Unlimited' : `${remainingCredits} cr`}</span>
+              <Coins className="h-4 w-4 text-amber-700" />
+              <span>{remainingCredits === null ? '∞' : `${remainingCredits} cr`}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowLocationModal(true)}
-              className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#3E2723]"
+              className="clay-btn hidden min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723] sm:inline-flex"
               title="Change Saved Location"
             >
-              <MapPin className="h-3.5 w-3.5 text-amber-800" />
-              <span className="hidden max-w-[84px] truncate sm:inline">
+              <MapPin className="h-4 w-4 text-amber-800" />
+              <span className="max-w-[96px] truncate">
                 {savedLocation?.city || 'Location'}
               </span>
             </button>
@@ -224,8 +224,8 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowAuthModal(true)}
-              className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-[#3E2723]"
-              title="Google Sign-In & Configuration"
+              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+              title="Account"
             >
               {authSession?.user.picture ? (
                 <img
@@ -234,10 +234,10 @@ export function App() {
                   className="h-5 w-5 rounded-md object-cover"
                 />
               ) : (
-                <User className="h-3.5 w-3.5 text-[#5D3A2E]" />
+                <User className="h-4 w-4 text-[#5D3A2E]" />
               )}
-              <span className="hidden max-w-[80px] truncate sm:inline">
-                {authSession ? authSession.user.name.split(' ')[0] : 'Sign In'}
+              <span className="max-w-[72px] truncate">
+                {authSession ? authSession.user.name.split(' ')[0] : 'Log In'}
               </span>
             </button>
 
@@ -247,23 +247,45 @@ export function App() {
                 setServerUrlDraft(getApiBaseUrl());
                 setShowServerModal(true);
               }}
-              className={`clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold ${
+              className={`clay-btn hidden min-h-[42px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold sm:inline-flex ${
                 backendStatus.online ? 'text-emerald-800' : 'text-amber-900'
               }`}
               title="Backend Connection Status"
             >
               {backendStatus.online ? (
-                <Wifi className="h-3.5 w-3.5" />
+                <Wifi className="h-4 w-4" />
               ) : (
-                <WifiOff className="h-3.5 w-3.5" />
+                <WifiOff className="h-4 w-4" />
               )}
             </button>
           </div>
         </div>
+
+        {/* Mobile-only Location Strip so header never crowds */}
+        <div className="flex items-center justify-between border-t border-[#E5DDD4]/80 px-4 py-2 sm:hidden">
+          <button
+            type="button"
+            onClick={() => setShowLocationModal(true)}
+            className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#4E342E]"
+          >
+            <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+            <span className="truncate">
+              {savedLocation ? `${savedLocation.ward}` : 'Tap to set your location'}
+            </span>
+          </button>
+          <span
+            className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-bold ${
+              backendStatus.online ? 'text-emerald-800' : 'text-amber-900'
+            }`}
+          >
+            {backendStatus.online ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            {backendStatus.online ? 'Online' : 'Offline'}
+          </span>
+        </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6">
+      <main className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6">
         {activeTab === 'mobile' ? (
           <MobileReporter
             savedLocation={savedLocation}
@@ -302,67 +324,67 @@ export function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-2 py-2.5 backdrop-blur-md lg:hidden"
+        className="safe-bottom-nav fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-2 pt-2 backdrop-blur-md lg:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('mobile')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
+            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold transition-all ${
               activeTab === 'mobile'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
-            <Smartphone className="h-4 w-4" />
+            <Smartphone className="h-5 w-5" />
             Report
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('medicine')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
+            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold transition-all ${
               activeTab === 'medicine'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
-            <Pill className="h-4 w-4" />
+            <Pill className="h-5 w-5" />
             Medicine
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('child')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
+            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold transition-all ${
               activeTab === 'child'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
-            <UserCheck className="h-4 w-4" />
-            112 Alert
+            <UserCheck className="h-5 w-5" />
+            112
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('desktop')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
+            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold transition-all ${
               activeTab === 'desktop'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
-            <LayoutDashboard className="h-4 w-4" />
+            <LayoutDashboard className="h-5 w-5" />
             Ledger
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('rewards')}
-            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
+            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-bold transition-all ${
               activeTab === 'rewards'
                 ? 'clay-btn text-[#4E342E]'
                 : 'text-[#6D4C41] hover:text-[#2B1D19]'
             }`}
           >
-            <Award className="h-4 w-4" />
+            <Award className="h-5 w-5" />
             Rewards
           </button>
         </div>

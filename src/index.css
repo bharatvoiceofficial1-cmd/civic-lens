@@ -9,15 +9,22 @@
 @layer base {
   html {
     font-size: 16px;
+    -webkit-text-size-adjust: 100%;
   }
   body {
     font-family: var(--font-sans);
     background-color: #f6f1ec;
     color: #2b1d19;
+    font-size: 15px;
+    line-height: 1.5;
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+}
+
+.safe-bottom-nav {
+  padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
 /* Warm White + Chocolate Claymorphism & Neumorphism Surfaces */
