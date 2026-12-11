@@ -28,6 +28,14 @@ import {
 } from '../services/geoAndContractorService';
 import { queueOfflineDraft } from '../services/offlineDraftService';
 import {
+  consumeScanCredit,
+  hasEnoughCredits,
+  loadRewardSession,
+  recordReportWithCredits,
+  REPORT_CREDIT_COST,
+  SCAN_CREDIT_COST,
+} from '../services/rewardService';
+import {
   analyzeCivicPhotoViaBackend,
   saveComplaintToBackend,
   SUPPORTED_CATEGORIES,
@@ -46,6 +54,7 @@ interface MobileReporterProps {
   savedLocation: CivicLocation | null;
   onLocationUpdated: (loc: CivicLocation) => void;
   onReportSaved: () => void;
+  onRewardUpdated: () => void;
 }
 
 const LANGUAGES = [
@@ -83,6 +92,7 @@ export function MobileReporter({
   savedLocation,
   onLocationUpdated,
   onReportSaved,
+  onRewardUpdated,
 }: MobileReporterProps) {
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
@@ -224,6 +234,13 @@ export function MobileReporter({
       return;
     }
 
+    if (!hasEnoughCredits(loadRewardSession(), SCAN_CREDIT_COST)) {
+      setAnalysisError(
+        'Daily credit limit reached (1 credit per AI scan). You can still use Manual Entry or earn Junior/Senior Civic Sevak status for more credits.'
+      );
+      return;
+    }
+
     setAnalyzing(true);
     setAnalysisError(null);
     setSavedReport(null);
@@ -236,6 +253,8 @@ export function MobileReporter({
         language,
         citizenNote,
       });
+      consumeScanCredit();
+      onRewardUpdated();
       setAnalysis(result);
       setEditableText(result.whatsapp_application_text || '');
       setIsEditingManual(false);
@@ -282,6 +301,13 @@ export function MobileReporter({
     if (!analysis || !imagePreview) return null;
     if (savedReport) return savedReport;
 
+    if (!hasEnoughCredits(loadRewardSession(), REPORT_CREDIT_COST)) {
+      setSaveNotice(
+        'Not enough daily credits (2 credits required per saved report). Check your Rewards tab.'
+      );
+      return null;
+    }
+
     setSaving(true);
     setSaveNotice(null);
     const clientRequestId = `req-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -296,8 +322,10 @@ export function MobileReporter({
         whatsappApplicationText: editableText,
         status: 'Ready to Share',
       });
+      recordReportWithCredits();
+      onRewardUpdated();
       setSavedReport(created);
-      setSaveNotice(`Saved with Tracking ID: ${created.id}`);
+      setSaveNotice(`Saved with Tracking ID: ${created.id} (-2 credits)`);
       onReportSaved();
       return created;
     } catch {
@@ -311,7 +339,9 @@ export function MobileReporter({
         whatsappApplicationText: editableText,
         status: 'Draft',
       });
-      setSaveNotice('Backend unreachable. Saved as an offline draft and will sync when online.');
+      recordReportWithCredits();
+      onRewardUpdated();
+      setSaveNotice('Saved to phone session (will sync to cloud when online) (-2 credits).');
       onReportSaved();
       return null;
     } finally {

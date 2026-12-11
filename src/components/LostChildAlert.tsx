@@ -16,12 +16,14 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { analyzeMissingChildViaBackend } from '../services/openMindAiService';
+import { consumeScanCredit } from '../services/rewardService';
 import type { CivicLocation, MissingChildAlertResult } from '../types/civic';
 import { processImageFile, tryNativePhotoCapture } from '../utils/imageProcessor';
 
 interface LostChildAlertProps {
   savedLocation: CivicLocation | null;
   onOpenLocationModal: () => void;
+  onRewardUpdated: () => void;
 }
 
 const LANGUAGES = [
@@ -40,6 +42,7 @@ const LANGUAGES = [
 export function LostChildAlert({
   savedLocation,
   onOpenLocationModal,
+  onRewardUpdated,
 }: LostChildAlertProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -125,6 +128,8 @@ export function LostChildAlert({
         location: savedLocation,
         language,
       });
+      consumeScanCredit();
+      onRewardUpdated();
       setResult(res);
       setEditableLetter(res.police_application_letter || '');
       setEditableParagraph(res.whatsapp_alert_text || '');

@@ -1,4 +1,6 @@
 import {
+  Award,
+  Coins,
   LayoutDashboard,
   MapPin,
   Pill,
@@ -16,6 +18,7 @@ import { LocationSetupModal } from './components/LocationSetupModal';
 import { LostChildAlert } from './components/LostChildAlert';
 import { MedicineScanner } from './components/MedicineScanner';
 import { MobileReporter } from './components/MobileReporter';
+import { RewardsHub } from './components/RewardsHub';
 import { syncOfflineDrafts } from './services/offlineDraftService';
 import {
   checkBackendHealth,
@@ -23,14 +26,20 @@ import {
   getApiBaseUrl,
   setApiBaseUrl,
 } from './services/openMindAiService';
+import {
+  getRemainingCredits,
+  loadRewardSession,
+  type RewardSessionState,
+} from './services/rewardService';
 import type { CivicLocation, CivicReport } from './types/civic';
 
 const SAVED_LOCATION_KEY = 'civiclens_saved_location_v1';
 
 export function App() {
-  const [activeTab, setActiveTab] = useState<'mobile' | 'medicine' | 'child' | 'desktop'>('mobile');
+  const [activeTab, setActiveTab] = useState<'mobile' | 'medicine' | 'child' | 'desktop' | 'rewards'>('mobile');
   const [reports, setReports] = useState<CivicReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
+  const [rewardState, setRewardState] = useState<RewardSessionState>(() => loadRewardSession());
   const [backendStatus, setBackendStatus] = useState<{
     online: boolean;
     aiConfigured: boolean;
@@ -56,6 +65,10 @@ export function App() {
 
   const [showServerModal, setShowServerModal] = useState(false);
   const [serverUrlDraft, setServerUrlDraft] = useState(() => getApiBaseUrl());
+
+  const refreshRewards = useCallback(() => {
+    setRewardState(loadRewardSession());
+  }, []);
 
   const handleSaveLocation = (loc: CivicLocation) => {
     setSavedLocation(loc);
@@ -96,6 +109,8 @@ export function App() {
     await loadBackendState();
   };
 
+  const remainingCredits = getRemainingCredits(rewardState);
+
   return (
     <div className="min-h-screen bg-[#F6F1EC] pb-24 text-[#2B1D19] md:pb-10">
       {/* Header */}
@@ -116,66 +131,88 @@ export function App() {
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="neu-inset hidden p-1 md:flex md:gap-1.5">
+            <div className="neu-inset hidden p-1 lg:flex lg:gap-1">
               <button
                 type="button"
                 onClick={() => setActiveTab('mobile')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
+                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
                   activeTab === 'mobile'
                     ? 'clay-btn text-[#3E2723]'
                     : 'text-[#6D4C41] hover:text-[#2B1D19]'
                 }`}
               >
                 <Smartphone className="h-3.5 w-3.5" />
-                Report Issue
+                Report
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('medicine')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
+                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
                   activeTab === 'medicine'
                     ? 'clay-btn text-[#3E2723]'
                     : 'text-[#6D4C41] hover:text-[#2B1D19]'
                 }`}
               >
                 <Pill className="h-3.5 w-3.5" />
-                Medicine Scan
+                Medicine
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('child')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
+                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
                   activeTab === 'child'
                     ? 'clay-btn text-[#3E2723]'
                     : 'text-[#6D4C41] hover:text-[#2B1D19]'
                 }`}
               >
                 <UserCheck className="h-3.5 w-3.5" />
-                Child Alert (112)
+                112 Alert
               </button>
               <button
                 type="button"
                 onClick={() => setActiveTab('desktop')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-bold transition-all ${
+                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
                   activeTab === 'desktop'
                     ? 'clay-btn text-[#3E2723]'
                     : 'text-[#6D4C41] hover:text-[#2B1D19]'
                 }`}
               >
                 <LayoutDashboard className="h-3.5 w-3.5" />
-                Complaints ({reports.length})
+                Ledger ({reports.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab('rewards')}
+                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                  activeTab === 'rewards'
+                    ? 'clay-btn text-[#3E2723]'
+                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
+                }`}
+              >
+                <Award className="h-3.5 w-3.5" />
+                Rewards
               </button>
             </div>
 
             <button
               type="button"
+              onClick={() => setActiveTab('rewards')}
+              className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1 px-2.5 py-1.5 font-mono text-xs font-bold text-[#3E2723]"
+              title="Daily Credits Remaining"
+            >
+              <Coins className="h-3.5 w-3.5 text-amber-700" />
+              <span>{remainingCredits === null ? 'Unlimited' : `${remainingCredits} cr`}</span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => setShowLocationModal(true)}
-              className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+              className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1 px-2.5 py-1.5 text-xs font-bold text-[#3E2723]"
               title="Change Saved Location"
             >
               <MapPin className="h-3.5 w-3.5 text-amber-800" />
-              <span className="max-w-[96px] truncate">
-                {savedLocation?.city || 'Set Location'}
+              <span className="hidden max-w-[84px] truncate sm:inline">
+                {savedLocation?.city || 'Location'}
               </span>
             </button>
 
@@ -207,17 +244,22 @@ export function App() {
             savedLocation={savedLocation}
             onLocationUpdated={handleSaveLocation}
             onReportSaved={loadBackendState}
+            onRewardUpdated={refreshRewards}
           />
         ) : activeTab === 'medicine' ? (
           <MedicineScanner
             savedLocation={savedLocation}
             onOpenLocationModal={() => setShowLocationModal(true)}
+            onRewardUpdated={refreshRewards}
           />
         ) : activeTab === 'child' ? (
           <LostChildAlert
             savedLocation={savedLocation}
             onOpenLocationModal={() => setShowLocationModal(true)}
+            onRewardUpdated={refreshRewards}
           />
+        ) : activeTab === 'rewards' ? (
+          <RewardsHub rewardState={rewardState} onRewardUpdated={refreshRewards} />
         ) : (
           <DesktopDashboard
             reports={reports}
@@ -230,9 +272,9 @@ export function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-2 py-2.5 backdrop-blur-md md:hidden"
+        className="fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-2 py-2.5 backdrop-blur-md lg:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 gap-1.5">
+        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
           <button
             type="button"
             onClick={() => setActiveTab('mobile')}
@@ -279,7 +321,19 @@ export function App() {
             }`}
           >
             <LayoutDashboard className="h-4 w-4" />
-            Ledger ({reports.length})
+            Ledger
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('rewards')}
+            className={`flex min-h-[44px] cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition-all ${
+              activeTab === 'rewards'
+                ? 'clay-btn text-[#4E342E]'
+                : 'text-[#6D4C41] hover:text-[#2B1D19]'
+            }`}
+          >
+            <Award className="h-4 w-4" />
+            Rewards
           </button>
         </div>
       </nav>

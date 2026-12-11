@@ -17,6 +17,12 @@ import {
   analyzeMedicinePhotoViaBackend,
   fetchNearbyPharmacies,
 } from '../services/openMindAiService';
+import {
+  consumeScanCredit,
+  hasEnoughCredits,
+  loadRewardSession,
+  SCAN_CREDIT_COST,
+} from '../services/rewardService';
 import type {
   CivicLocation,
   MedicineAnalysisResult,
@@ -27,6 +33,7 @@ import { processImageFile, tryNativePhotoCapture } from '../utils/imageProcessor
 interface MedicineScannerProps {
   savedLocation: CivicLocation | null;
   onOpenLocationModal: () => void;
+  onRewardUpdated: () => void;
 }
 
 const LANGUAGES = [
@@ -45,6 +52,7 @@ const LANGUAGES = [
 export function MedicineScanner({
   savedLocation,
   onOpenLocationModal,
+  onRewardUpdated,
 }: MedicineScannerProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -112,6 +120,13 @@ export function MedicineScanner({
       return;
     }
 
+    if (!hasEnoughCredits(loadRewardSession(), SCAN_CREDIT_COST)) {
+      setScanError(
+        'Daily credit limit reached (1 credit per scan). Earn Junior or Senior Civic Sevak status for more daily credits.'
+      );
+      return;
+    }
+
     setScanning(true);
     setScanError(null);
 
@@ -121,6 +136,8 @@ export function MedicineScanner({
         mimeType: imageMimeType,
         language,
       });
+      consumeScanCredit();
+      onRewardUpdated();
       setMedicine(result);
 
       if (savedLocation && savedLocation.latitude && savedLocation.longitude) {
