@@ -1,3 +1,13 @@
+CREATE TABLE IF NOT EXISTS users (
+  id TEXT PRIMARY KEY,
+  google_sub TEXT UNIQUE NOT NULL,
+  email TEXT NOT NULL,
+  name TEXT NOT NULL,
+  picture TEXT,
+  created_at TEXT NOT NULL,
+  last_login_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS complaints (
   id TEXT PRIMARY KEY,
   client_request_id TEXT UNIQUE,

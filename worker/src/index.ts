@@ -1,6 +1,7 @@
 interface Env {
   DB: D1Database;
   GEMINI_API_KEY?: string;
+  AUTH_SECRET?: string;
 }
 
 const VALID_STATUSES = new Set([
@@ -112,8 +113,60 @@ function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
   };
+}
+
+async function signSessionToken(payload: Record<string, unknown>, secret: string): Promise<string> {
+  const headerB64 = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  const payloadB64 = btoa(JSON.stringify(payload))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  const data = `${headerB64}.${payloadB64}`;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
+  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+  return `${data}.${sigB64}`;
+}
+
+async function verifySessionToken(
+  token: string,
+  secret: string
+): Promise<Record<string, unknown> | null> {
+  const parts = token.split('.');
+  if (parts.length !== 3) return null;
+  const [headerB64, payloadB64, sigB64] = parts;
+  const data = `${headerB64}.${payloadB64}`;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['verify']
+  );
+  const sigBytes = Uint8Array.from(
+    atob(sigB64.replace(/-/g, '+').replace(/_/g, '/')),
+    (c) => c.charCodeAt(0)
+  );
+  const valid = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(data));
+  if (!valid) return null;
+  const payloadJson = atob(payloadB64.replace(/-/g, '+').replace(/_/g, '/'));
+  const parsed = JSON.parse(payloadJson) as Record<string, unknown>;
+  if (typeof parsed.exp === 'number' && Date.now() > parsed.exp) return null;
+  return parsed;
 }
 
 function json(data: unknown, status = 200) {
@@ -142,6 +195,103 @@ export default {
           aiConfigured: Boolean(env.GEMINI_API_KEY?.trim()),
           timestamp: new Date().toISOString(),
         });
+      }
+
+      if (request.method === 'POST' && path === '/api/auth/google') {
+        const body = (await request.json()) as { idToken?: string; accessToken?: string };
+        if (!body.idToken && !body.accessToken) {
+          return json({ error: 'idToken or accessToken is required.' }, 400);
+        }
+
+        let googleUser: { sub?: string; email?: string; name?: string; picture?: string } = {};
+        if (body.idToken) {
+          const verifyRes = await fetch(
+            `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(body.idToken)}`
+          );
+          if (!verifyRes.ok) {
+            return json({ error: 'Invalid Google ID token.' }, 401);
+          }
+          googleUser = (await verifyRes.json()) as typeof googleUser;
+        } else if (body.accessToken) {
+          const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+            headers: { Authorization: `Bearer ${body.accessToken}` },
+          });
+          if (!infoRes.ok) {
+            return json({ error: 'Invalid Google access token.' }, 401);
+          }
+          googleUser = (await infoRes.json()) as typeof googleUser;
+        }
+
+        if (!googleUser.sub || !googleUser.email) {
+          return json({ error: 'Google account did not return verified email.' }, 401);
+        }
+
+        const nowIso = new Date().toISOString();
+        const existing = await env.DB.prepare(
+          `SELECT * FROM users WHERE google_sub = ?`
+        )
+          .bind(googleUser.sub)
+          .first<{ id: string; email: string; name: string; picture: string | null }>();
+
+        let userId = existing?.id;
+        if (!userId) {
+          userId = `USR-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+          await env.DB.prepare(
+            `INSERT INTO users (id, google_sub, email, name, picture, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
+          )
+            .bind(
+              userId,
+              googleUser.sub,
+              googleUser.email,
+              googleUser.name || googleUser.email.split('@')[0],
+              googleUser.picture || null,
+              nowIso,
+              nowIso
+            )
+            .run();
+        } else {
+          await env.DB.prepare(
+            `UPDATE users SET name = ?, picture = ?, last_login_at = ? WHERE id = ?`
+          )
+            .bind(
+              googleUser.name || existing?.name || 'Civic User',
+              googleUser.picture || existing?.picture || null,
+              nowIso,
+              userId
+            )
+            .run();
+        }
+
+        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
+        const token = await signSessionToken(
+          {
+            sub: userId,
+            email: googleUser.email,
+            name: googleUser.name || googleUser.email.split('@')[0],
+            exp: Date.now() + 1000 * 60 * 60 * 24 * 30,
+          },
+          secret
+        );
+
+        return json({
+          token,
+          user: {
+            id: userId,
+            email: googleUser.email,
+            name: googleUser.name || googleUser.email.split('@')[0],
+            picture: googleUser.picture || null,
+          },
+        });
+      }
+
+      if (request.method === 'GET' && path === '/api/auth/me') {
+        const authHeader = request.headers.get('Authorization') || '';
+        const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+        if (!token) return json({ error: 'Unauthorized' }, 401);
+        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
+        const payload = await verifySessionToken(token, secret);
+        if (!payload) return json({ error: 'Invalid or expired session token.' }, 401);
+        return json({ user: payload });
       }
 
       if (request.method === 'POST' && path === '/api/analyze') {

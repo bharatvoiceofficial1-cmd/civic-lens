@@ -1,5 +1,6 @@
-import { Award, Check, Coins, Download, Infinity as InfinityIcon, ShieldCheck, Sparkles } from 'lucide-react';
+import { Award, Check, Coins, Download, Infinity as InfinityIcon, ShieldCheck, Sparkles, User } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import type { AuthSession } from '../services/authService';
 import {
   getRemainingCredits,
   getTierInfo,
@@ -12,10 +13,17 @@ import { generateSevakCertificateDataUrl } from '../utils/certificateGenerator';
 
 interface RewardsHubProps {
   rewardState: RewardSessionState;
+  authSession: AuthSession | null;
+  onOpenAuthModal: () => void;
   onRewardUpdated: () => void;
 }
 
-export function RewardsHub({ rewardState, onRewardUpdated }: RewardsHubProps) {
+export function RewardsHub({
+  rewardState,
+  authSession,
+  onOpenAuthModal,
+  onRewardUpdated,
+}: RewardsHubProps) {
   const [nameInput, setNameInput] = useState(rewardState.citizenName);
   const [savedName, setSavedName] = useState(false);
 
@@ -50,6 +58,32 @@ export function RewardsHub({ rewardState, onRewardUpdated }: RewardsHubProps) {
 
   return (
     <div className="space-y-6">
+      {/* Google Account Status Card */}
+      <div className="clay-card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div className="flex items-center gap-3">
+          <div className="neu-inset flex h-10 w-10 items-center justify-center text-[#5D3A2E]">
+            <User className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-[#2B1D19]">
+              {authSession ? `Signed in as ${authSession.user.name}` : 'Guest Phone Session'}
+            </p>
+            <p className="text-xs text-[#6D4C41]">
+              {authSession
+                ? authSession.user.email
+                : 'Sign in with Google to sync your identity & certificate name'}
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenAuthModal}
+          className="clay-btn-primary min-h-[40px] cursor-pointer px-4 py-2 text-xs font-bold"
+        >
+          {authSession ? 'Manage Google Account' : 'Sign in with Google'}
+        </button>
+      </div>
+
       {/* Top Summary */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         <div className="clay-card p-6 md:col-span-5">

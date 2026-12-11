@@ -7,6 +7,7 @@ import {
   Server,
   ShieldAlert,
   Smartphone,
+  User,
   UserCheck,
   Wifi,
   WifiOff,
@@ -14,11 +15,13 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { DesktopDashboard } from './components/DesktopDashboard';
+import { GoogleAuthModal } from './components/GoogleAuthModal';
 import { LocationSetupModal } from './components/LocationSetupModal';
 import { LostChildAlert } from './components/LostChildAlert';
 import { MedicineScanner } from './components/MedicineScanner';
 import { MobileReporter } from './components/MobileReporter';
 import { RewardsHub } from './components/RewardsHub';
+import { loadAuthSession, type AuthSession } from './services/authService';
 import { syncOfflineDrafts } from './services/offlineDraftService';
 import {
   checkBackendHealth,
@@ -65,6 +68,8 @@ export function App() {
 
   const [showServerModal, setShowServerModal] = useState(false);
   const [serverUrlDraft, setServerUrlDraft] = useState(() => getApiBaseUrl());
+  const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
+  const [showAuthModal, setShowAuthModal] = useState(false);
 
   const refreshRewards = useCallback(() => {
     setRewardState(loadRewardSession());
@@ -218,6 +223,26 @@ export function App() {
 
             <button
               type="button"
+              onClick={() => setShowAuthModal(true)}
+              className="clay-btn inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-[#3E2723]"
+              title="Google Sign-In & Configuration"
+            >
+              {authSession?.user.picture ? (
+                <img
+                  src={authSession.user.picture}
+                  alt={authSession.user.name}
+                  className="h-5 w-5 rounded-md object-cover"
+                />
+              ) : (
+                <User className="h-3.5 w-3.5 text-[#5D3A2E]" />
+              )}
+              <span className="hidden max-w-[80px] truncate sm:inline">
+                {authSession ? authSession.user.name.split(' ')[0] : 'Sign In'}
+              </span>
+            </button>
+
+            <button
+              type="button"
               onClick={() => {
                 setServerUrlDraft(getApiBaseUrl());
                 setShowServerModal(true);
@@ -259,7 +284,12 @@ export function App() {
             onRewardUpdated={refreshRewards}
           />
         ) : activeTab === 'rewards' ? (
-          <RewardsHub rewardState={rewardState} onRewardUpdated={refreshRewards} />
+          <RewardsHub
+            rewardState={rewardState}
+            authSession={authSession}
+            onOpenAuthModal={() => setShowAuthModal(true)}
+            onRewardUpdated={refreshRewards}
+          />
         ) : (
           <DesktopDashboard
             reports={reports}
@@ -337,6 +367,17 @@ export function App() {
           </button>
         </div>
       </nav>
+
+      {/* Google Sign-In & Configuration Modal */}
+      <GoogleAuthModal
+        isOpen={showAuthModal}
+        session={authSession}
+        onSessionChanged={(next) => {
+          setAuthSession(next);
+          refreshRewards();
+        }}
+        onClose={() => setShowAuthModal(false)}
+      />
 
       {/* First-time & Reusable Location Onboarding Modal */}
       <LocationSetupModal
