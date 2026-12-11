@@ -3,6 +3,8 @@ import type {
   CivicLocation,
   CivicReport,
   ComplaintStatus,
+  MedicineAnalysisResult,
+  NearbyPharmacy,
 } from '../types/civic';
 
 const SERVER_URL_KEY = 'civiclens_server_url_v1';
@@ -187,5 +189,52 @@ export async function updateComplaintStatusOnBackend(
     id: string;
     status: ComplaintStatus;
     updated_at: string;
+  };
+}
+
+export async function analyzeMedicinePhotoViaBackend(params: {
+  imageBase64: string;
+  mimeType: string;
+  language: string;
+}): Promise<MedicineAnalysisResult> {
+  const res = await fetch(`${getApiBaseUrl()}/api/analyze-medicine`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(
+      typeof data.error === 'string'
+        ? data.error
+        : `Medicine analysis failed (HTTP ${res.status}).`
+    );
+  }
+
+  if (typeof data.is_valid_medicine !== 'boolean') {
+    throw new Error('Unexpected response from MedScan AI.');
+  }
+
+  return data as unknown as MedicineAnalysisResult;
+}
+
+export async function fetchNearbyPharmacies(
+  lat: number,
+  lng: number
+): Promise<{ pharmacies: NearbyPharmacy[]; source: string; notice?: string }> {
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/pharmacies/nearby?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}`
+  );
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(
+      typeof data.error === 'string' ? data.error : 'Failed to fetch nearby pharmacies.'
+    );
+  }
+  return data as unknown as {
+    pharmacies: NearbyPharmacy[];
+    source: string;
+    notice?: string;
   };
 }

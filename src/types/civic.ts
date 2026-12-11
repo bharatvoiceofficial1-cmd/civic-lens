@@ -80,3 +80,29 @@ export interface CivicReport {
   history: StatusHistoryItem[];
   isOfflineDraft?: boolean;
 }
+
+export interface MedicineAnalysisResult {
+  is_valid_medicine: boolean;
+  rejection_reason: string | null;
+  medicine_name: string;
+  generic_composition: string;
+  category: string;
+  what_it_is_used_for: string;
+  how_to_use: string;
+  best_time_to_take: string;
+  key_warnings: string;
+  generic_alternative: string;
+  disclaimer: string;
+}
+
+export interface NearbyPharmacy {
+  id: string;
+  name: string;
+  phone: string | null;
+  address: string;
+  opening_hours: string | null;
+  latitude: number;
+  longitude: number;
+  distance_km: number;
+  google_maps_url: string;
+}

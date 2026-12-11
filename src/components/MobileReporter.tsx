@@ -43,6 +43,8 @@ import type {
 import { processImageFile, tryNativePhotoCapture } from '../utils/imageProcessor';
 
 interface MobileReporterProps {
+  savedLocation: CivicLocation | null;
+  onLocationUpdated: (loc: CivicLocation) => void;
   onReportSaved: () => void;
 }
 
@@ -77,7 +79,11 @@ const EMPTY_LOCATION: CivicLocation = {
     'Detect your GPS location or enter your coordinates/address manually before submitting.',
 };
 
-export function MobileReporter({ onReportSaved }: MobileReporterProps) {
+export function MobileReporter({
+  savedLocation,
+  onLocationUpdated,
+  onReportSaved,
+}: MobileReporterProps) {
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   const [imagePreview, setImagePreview] = useState<string>('');
@@ -86,7 +92,7 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
   const [imageProcessing, setImageProcessing] = useState(false);
   const [imageError, setImageError] = useState<string | null>(null);
 
-  const [location, setLocation] = useState<CivicLocation>(EMPTY_LOCATION);
+  const [location, setLocation] = useState<CivicLocation>(savedLocation || EMPTY_LOCATION);
   const [locating, setLocating] = useState(false);
   const [locationError, setLocationError] = useState<string | null>(null);
   const [showLocationEdit, setShowLocationEdit] = useState(false);
@@ -178,6 +184,7 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
     try {
       const detected = await detectCurrentLocation();
       setLocation(detected);
+      onLocationUpdated(detected);
       setManualLat(detected.latitude.toFixed(5));
       setManualLng(detected.longitude.toFixed(5));
     } catch (err) {
@@ -201,6 +208,7 @@ export function MobileReporter({ onReportSaved }: MobileReporterProps) {
     try {
       const resolved = await reverseGeocodeCoordinates(lat, lng);
       setLocation(resolved);
+      onLocationUpdated(resolved);
     } finally {
       setLocating(false);
     }

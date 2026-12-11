@@ -48,6 +48,36 @@ Return ONLY valid JSON matching this exact schema:
   "whatsapp_application_text": "Formal complaint ready to review and share"
 }`;
 
+const MEDICINE_SYSTEM_PROMPT = `You are MedScan AI, a helpful medicine-reading assistant inside CivicLens AI.
+
+You will receive a photograph of a medicine strip, bottle, box, or label, plus the user's preferred language.
+
+Rules:
+1. Read the visible brand name, generic salt composition, strength (mg/ml), and manufacturer if visible.
+2. If the image is completely unreadable or clearly not a medicine/supplement, set "is_valid_medicine" to false and explain politely in "rejection_reason".
+3. Explain clearly in the user's requested language:
+   - What the medicine is used for.
+   - How to use it (general label guidance: e.g., with water, before/after food, topical vs oral).
+   - Best time to take it (general standard guidance: e.g., morning, night, after meals—always noting to follow the doctor's prescription).
+   - Key safety warnings (common side effects, avoid alcohol/driving if applicable, pregnancy/allergy caution).
+   - Affordable generic / Jan Aushadhi equivalent name if applicable.
+4. Never fabricate a prescription dosage for a specific patient; keep usage guidance general and educational.
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "is_valid_medicine": true,
+  "rejection_reason": null,
+  "medicine_name": "Brand name and strength",
+  "generic_composition": "Active salt(s)",
+  "category": "e.g., Pain Relief / Antibiotic / Antacid / Vitamin",
+  "what_it_is_used_for": "Clear summary of common medical uses",
+  "how_to_use": "General administration instructions",
+  "best_time_to_take": "General timing guidance (e.g., After meals / Bedtime)",
+  "key_warnings": "Important safety precautions and side effects",
+  "generic_alternative": "Generic salt or Jan Aushadhi equivalent to ask a pharmacist for",
+  "disclaimer": "General educational information only. Always consult a licensed doctor or pharmacist before taking any medication."
+}`;
+
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
@@ -171,6 +201,151 @@ export default {
 
         const parsed = JSON.parse(rawText);
         return json({ ...parsed, source_type: 'ai-generated' });
+      }
+
+      if (request.method === 'POST' && path === '/api/analyze-medicine') {
+        const apiKey = env.GEMINI_API_KEY?.trim();
+        if (!apiKey) {
+          return json({ error: 'AI service key is not configured on the server yet.' }, 503);
+        }
+        const body = (await request.json()) as {
+          imageBase64?: string;
+          mimeType?: string;
+          language?: string;
+        };
+        if (!body.imageBase64) {
+          return json({ error: 'imageBase64 is required.' }, 400);
+        }
+        const cleanBase64 = body.imageBase64.includes(',')
+          ? body.imageBase64.split(',')[1]
+          : body.imageBase64;
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+            apiKey
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: MEDICINE_SYSTEM_PROMPT }] },
+              contents: [
+                {
+                  role: 'user',
+                  parts: [
+                    {
+                      inline_data: {
+                        mime_type: body.mimeType || 'image/jpeg',
+                        data: cleanBase64,
+                      },
+                    },
+                    {
+                      text: `Identify this medicine and respond in ${body.language || 'English'} using the required JSON schema.`,
+                    },
+                  ],
+                },
+              ],
+              generationConfig: {
+                responseMimeType: 'application/json',
+                temperature: 0.2,
+              },
+            }),
+          }
+        );
+
+        if (!geminiRes.ok) {
+          const detail = await geminiRes.text();
+          return json(
+            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
+            502
+          );
+        }
+
+        const payload = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          return json({ error: 'AI returned an empty response.' }, 502);
+        }
+        return json(JSON.parse(rawText));
+      }
+
+      if (request.method === 'GET' && path === '/api/pharmacies/nearby') {
+        const lat = Number(url.searchParams.get('lat'));
+        const lng = Number(url.searchParams.get('lng'));
+        if (Number.isNaN(lat) || Number.isNaN(lng)) {
+          return json({ error: 'Valid lat and lng query parameters are required.' }, 400);
+        }
+
+        const radiusMeters = 4000;
+        const overpassQuery = `[out:json][timeout:12];(node["amenity"="pharmacy"](around:${radiusMeters},${lat},${lng});way["amenity"="pharmacy"](around:${radiusMeters},${lat},${lng}););out center 15;`;
+
+        try {
+          const osmRes = await fetch('https://overpass-api.de/api/interpreter', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: `data=${encodeURIComponent(overpassQuery)}`,
+          });
+
+          if (!osmRes.ok) {
+            return json({ pharmacies: [], source: 'OpenStreetMap Overpass', notice: 'Pharmacy lookup temporarily busy.' });
+          }
+
+          const osmData = (await osmRes.json()) as {
+            elements?: Array<{
+              id: number;
+              lat?: number;
+              lon?: number;
+              center?: { lat: number; lon: number };
+              tags?: Record<string, string>;
+            }>;
+          };
+
+          const toRad = (deg: number) => (deg * Math.PI) / 180;
+          const distKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+            const R = 6371;
+            const dLat = toRad(lat2 - lat1);
+            const dLon = toRad(lon2 - lon1);
+            const a =
+              Math.sin(dLat / 2) ** 2 +
+              Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+          };
+
+          const pharmacies = (osmData.elements || [])
+            .map((el) => {
+              const pLat = el.lat ?? el.center?.lat ?? 0;
+              const pLng = el.lon ?? el.center?.lon ?? 0;
+              const tags = el.tags || {};
+              const name = tags.name || tags['name:en'] || 'Medical Store / Pharmacy';
+              const phone = tags.phone || tags['contact:phone'] || tags['contact:mobile'] || null;
+              const addressParts = [
+                tags['addr:housename'],
+                tags['addr:street'],
+                tags['addr:suburb'],
+                tags['addr:city'],
+              ].filter(Boolean);
+              return {
+                id: String(el.id),
+                name,
+                phone,
+                address: addressParts.join(', ') || 'Address not listed in OpenStreetMap',
+                opening_hours: tags.opening_hours || null,
+                latitude: pLat,
+                longitude: pLng,
+                distance_km: Number(distKm(lat, lng, pLat, pLng).toFixed(2)),
+                google_maps_url: `https://www.google.com/maps/dir/?api=1&destination=${pLat},${pLng}`,
+              };
+            })
+            .filter((p) => p.latitude && p.longitude)
+            .sort((a, b) => a.distance_km - b.distance_km)
+            .slice(0, 10);
+
+          return json({ pharmacies, source: 'OpenStreetMap (Live)' });
+        } catch {
+          return json({ pharmacies: [], source: 'OpenStreetMap', notice: 'Could not reach OpenStreetMap right now.' });
+        }
       }
 
       if (request.method === 'GET' && path === '/api/municipalities/lookup') {
