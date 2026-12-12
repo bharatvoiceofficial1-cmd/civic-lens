@@ -5,7 +5,6 @@ import {
   MapPin,
   Pill,
   Server,
-  ShieldAlert,
   Smartphone,
   User,
   UserCheck,
@@ -14,8 +13,10 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import { CivicLensLogo } from './components/CivicLensLogo';
 import { DesktopDashboard } from './components/DesktopDashboard';
 import { GoogleAuthModal } from './components/GoogleAuthModal';
+import { LandingSplash } from './components/LandingSplash';
 import { LocationSetupModal } from './components/LocationSetupModal';
 import { LostChildAlert } from './components/LostChildAlert';
 import { MedicineScanner } from './components/MedicineScanner';
@@ -70,6 +71,12 @@ export function App() {
   const [serverUrlDraft, setServerUrlDraft] = useState(() => getApiBaseUrl());
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showLanding, setShowLanding] = useState<boolean>(() => {
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return false;
+    }
+    return true;
+  });
 
   const refreshRewards = useCallback(() => {
     setRewardState(loadRewardSession());
@@ -118,13 +125,13 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#F6F1EC] pb-28 text-[#2B1D19] md:pb-10">
+      {showLanding && <LandingSplash onFinish={() => setShowLanding(false)} />}
+
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-[#E5DDD4] bg-[#F6F1EC]/95 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="clay-btn-dark flex h-10 w-10 shrink-0 items-center justify-center text-amber-300 sm:h-11 sm:w-11">
-              <ShieldAlert className="h-5 w-5" />
-            </div>
+            <CivicLensLogo className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
             <div>
               <h1 className="font-display text-base font-bold tracking-tight text-[#2B1D19] sm:text-lg">
                 CivicLens AI
@@ -403,7 +410,7 @@ export function App() {
 
       {/* First-time & Reusable Location Onboarding Modal */}
       <LocationSetupModal
-        isOpen={showLocationModal}
+        isOpen={showLocationModal && !showLanding}
         isFirstTime={!savedLocation}
         currentLocation={savedLocation}
         onSave={handleSaveLocation}
