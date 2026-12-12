@@ -118,3 +118,18 @@ export interface MissingChildAlertResult {
   police_application_letter: string;
   whatsapp_alert_text: string;
 }
+
+export interface ProductScanResult {
+  is_valid_product: boolean;
+  rejection_reason: string | null;
+  barcode_number: string | null;
+  product_name: string;
+  brand: string;
+  category: string;
+  price_info: string;
+  product_brief: string;
+  precautions_and_warnings: string;
+  amazon_search_query: string;
+  amazon_url: string;
+  flipkart_url: string;
+}

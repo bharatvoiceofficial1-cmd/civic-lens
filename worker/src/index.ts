@@ -109,6 +109,33 @@ Return ONLY valid JSON matching this exact schema:
   "whatsapp_alert_text": "Concise paragraph alert ready for WhatsApp / Share"
 }`;
 
+const PRODUCT_SYSTEM_PROMPT = `You are a Product & Barcode Intelligence AI inside CivicLens AI.
+
+You will receive:
+1. A photograph of a product's back label / barcode (optional if user typed the barcode manually).
+2. Any decoded barcode number (EAN-13, UPC, ISBN) and open-database metadata if found.
+3. The user's preferred language.
+
+Rules:
+1. Read the visible barcode digits, product name, brand, printed MRP/price, ingredients/contents, and safety/usage notes from the photo and metadata.
+2. NEVER invent a fake exact live price if MRP is not visible; if MRP is printed, report it, otherwise give an approximate Indian market range and note to check Amazon for the live offer price.
+3. Provide a clear, concise product brief and practical precautions/warnings (allergens, storage, expiry check, medical/age warnings if applicable).
+4. Provide a clean Amazon search query string (product name + brand or barcode) so the app can link directly to Amazon offers.
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "is_valid_product": true,
+  "rejection_reason": null,
+  "barcode_number": "Detected digits or null",
+  "product_name": "Full product name",
+  "brand": "Brand or publisher name",
+  "category": "Medicine | Grocery | Book | Personal Care | Electronics | Other",
+  "price_info": "Printed MRP or estimated price range (INR)",
+  "product_brief": "Clear summary of what the product is and key contents/ingredients",
+  "precautions_and_warnings": "Important precautions, allergens, storage, or safety warnings",
+  "amazon_search_query": "Best search query for Amazon"
+}`;
+
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
@@ -560,6 +587,123 @@ export default {
         return json(JSON.parse(rawText));
       }
 
+      if (request.method === 'POST' && path === '/api/analyze-product') {
+        const apiKey = env.GEMINI_API_KEY?.trim();
+        if (!apiKey) {
+          return json({ error: 'AI service key is not configured on the server yet.' }, 503);
+        }
+        const body = (await request.json()) as {
+          imageBase64?: string;
+          mimeType?: string;
+          barcode?: string;
+          language?: string;
+        };
+
+        const barcode = (body.barcode || '').replace(/\D/g, '').trim();
+        if (!body.imageBase64 && !barcode) {
+          return json({ error: 'Please upload a product/barcode photo or enter a barcode number.' }, 400);
+        }
+
+        let openCatalogInfo: Record<string, unknown> | null = null;
+        if (barcode) {
+          try {
+            if (barcode.startsWith('978') || barcode.startsWith('979')) {
+              const bookRes = await fetch(
+                `https://openlibrary.org/api/books?bibkeys=ISBN:${barcode}&format=json&jscmd=data`
+              );
+              if (bookRes.ok) {
+                const bookJson = (await bookRes.json()) as Record<string, unknown>;
+                if (bookJson[`ISBN:${barcode}`]) {
+                  openCatalogInfo = { source: 'OpenLibrary', data: bookJson[`ISBN:${barcode}`] };
+                }
+              }
+            } else {
+              const offRes = await fetch(
+                `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`
+              );
+              if (offRes.ok) {
+                const offJson = (await offRes.json()) as { status?: number; product?: Record<string, unknown> };
+                if (offJson.status === 1 && offJson.product) {
+                  openCatalogInfo = {
+                    source: 'OpenFoodFacts',
+                    product_name: offJson.product.product_name,
+                    brands: offJson.product.brands,
+                    ingredients_text: offJson.product.ingredients_text,
+                    allergens: offJson.product.allergens,
+                    categories: offJson.product.categories,
+                  };
+                }
+              }
+            }
+          } catch {
+            // Open catalog lookup optional
+          }
+        }
+
+        const parts: Array<Record<string, unknown>> = [];
+        if (body.imageBase64) {
+          const cleanBase64 = body.imageBase64.includes(',')
+            ? body.imageBase64.split(',')[1]
+            : body.imageBase64;
+          parts.push({
+            inline_data: {
+              mime_type: body.mimeType || 'image/jpeg',
+              data: cleanBase64,
+            },
+          });
+        }
+        parts.push({
+          text: `Respond in ${body.language || 'English'}. Barcode entered/decoded: ${
+            barcode || 'Not provided (read from image if visible)'
+          }.\nOpen catalog lookup: ${JSON.stringify(openCatalogInfo)}`,
+        });
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+            apiKey
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: PRODUCT_SYSTEM_PROMPT }] },
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+            }),
+          }
+        );
+
+        if (!geminiRes.ok) {
+          const detail = await geminiRes.text();
+          return json(
+            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
+            502
+          );
+        }
+
+        const payload = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          return json({ error: 'AI returned an empty response.' }, 502);
+        }
+        const parsed = JSON.parse(rawText) as {
+          amazon_search_query?: string;
+          product_name?: string;
+          barcode_number?: string;
+        };
+        const query = encodeURIComponent(
+          parsed.amazon_search_query || parsed.product_name || barcode || ''
+        );
+
+        return json({
+          ...parsed,
+          amazon_url: `https://www.amazon.in/s?k=${query}`,
+          flipkart_url: `https://www.flipkart.com/search?q=${query}`,
+        });
+      }
+
       if (request.method === 'POST' && path === '/api/analyze-missing-child') {
         const apiKey = env.GEMINI_API_KEY?.trim();
         if (!apiKey) {
@@ -639,6 +783,123 @@ export default {
           return json({ error: 'AI returned an empty response.' }, 502);
         }
         return json(JSON.parse(rawText));
+      }
+
+      if (request.method === 'POST' && path === '/api/analyze-product') {
+        const apiKey = env.GEMINI_API_KEY?.trim();
+        if (!apiKey) {
+          return json({ error: 'AI service key is not configured on the server yet.' }, 503);
+        }
+        const body = (await request.json()) as {
+          imageBase64?: string;
+          mimeType?: string;
+          barcode?: string;
+          language?: string;
+        };
+
+        const barcode = (body.barcode || '').replace(/\D/g, '').trim();
+        if (!body.imageBase64 && !barcode) {
+          return json({ error: 'Please upload a product/barcode photo or enter a barcode number.' }, 400);
+        }
+
+        let openCatalogInfo: Record<string, unknown> | null = null;
+        if (barcode) {
+          try {
+            if (barcode.startsWith('978') || barcode.startsWith('979')) {
+              const bookRes = await fetch(
+                `https://openlibrary.org/api/books?bibkeys=ISBN:${barcode}&format=json&jscmd=data`
+              );
+              if (bookRes.ok) {
+                const bookJson = (await bookRes.json()) as Record<string, unknown>;
+                if (bookJson[`ISBN:${barcode}`]) {
+                  openCatalogInfo = { source: 'OpenLibrary', data: bookJson[`ISBN:${barcode}`] };
+                }
+              }
+            } else {
+              const offRes = await fetch(
+                `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`
+              );
+              if (offRes.ok) {
+                const offJson = (await offRes.json()) as { status?: number; product?: Record<string, unknown> };
+                if (offJson.status === 1 && offJson.product) {
+                  openCatalogInfo = {
+                    source: 'OpenFoodFacts',
+                    product_name: offJson.product.product_name,
+                    brands: offJson.product.brands,
+                    ingredients_text: offJson.product.ingredients_text,
+                    allergens: offJson.product.allergens,
+                    categories: offJson.product.categories,
+                  };
+                }
+              }
+            }
+          } catch {
+            // Open catalog lookup optional
+          }
+        }
+
+        const parts: Array<Record<string, unknown>> = [];
+        if (body.imageBase64) {
+          const cleanBase64 = body.imageBase64.includes(',')
+            ? body.imageBase64.split(',')[1]
+            : body.imageBase64;
+          parts.push({
+            inline_data: {
+              mime_type: body.mimeType || 'image/jpeg',
+              data: cleanBase64,
+            },
+          });
+        }
+        parts.push({
+          text: `Respond in ${body.language || 'English'}. Barcode entered/decoded: ${
+            barcode || 'Not provided (read from image if visible)'
+          }.\nOpen catalog lookup: ${JSON.stringify(openCatalogInfo)}`,
+        });
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+            apiKey
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: PRODUCT_SYSTEM_PROMPT }] },
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+            }),
+          }
+        );
+
+        if (!geminiRes.ok) {
+          const detail = await geminiRes.text();
+          return json(
+            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
+            502
+          );
+        }
+
+        const payload = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          return json({ error: 'AI returned an empty response.' }, 502);
+        }
+        const parsed = JSON.parse(rawText) as {
+          amazon_search_query?: string;
+          product_name?: string;
+          barcode_number?: string;
+        };
+        const query = encodeURIComponent(
+          parsed.amazon_search_query || parsed.product_name || barcode || ''
+        );
+
+        return json({
+          ...parsed,
+          amazon_url: `https://www.amazon.in/s?k=${query}`,
+          flipkart_url: `https://www.flipkart.com/search?q=${query}`,
+        });
       }
 
       if (request.method === 'GET' && path === '/api/pharmacies/nearby') {

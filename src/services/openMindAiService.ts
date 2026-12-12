@@ -6,6 +6,7 @@ import type {
   MedicineAnalysisResult,
   MissingChildAlertResult,
   NearbyPharmacy,
+  ProductScanResult,
 } from '../types/civic';
 
 const SERVER_URL_KEY = 'civiclens_server_url_v1';
@@ -267,4 +268,32 @@ export async function analyzeMissingChildViaBackend(params: {
   }
 
   return data as unknown as MissingChildAlertResult;
+}
+
+export async function analyzeProductBarcodeViaBackend(params: {
+  imageBase64?: string;
+  mimeType?: string;
+  barcode?: string;
+  language: string;
+}): Promise<ProductScanResult> {
+  const res = await fetch(`${getApiBaseUrl()}/api/analyze-product`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(
+      typeof data.error === 'string'
+        ? data.error
+        : `Product barcode scan failed (HTTP ${res.status}).`
+    );
+  }
+
+  if (typeof data.is_valid_product !== 'boolean') {
+    throw new Error('Unexpected response from Product Scanner AI.');
+  }
+
+  return data as unknown as ProductScanResult;
 }
