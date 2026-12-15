@@ -4,6 +4,7 @@ import {
   LayoutDashboard,
   MapPin,
   Pill,
+  QrCode,
   ScanBarcode,
   Server,
   Smartphone,
@@ -17,6 +18,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { CivicLensLogo } from './components/CivicLensLogo';
 import { DesktopDashboard } from './components/DesktopDashboard';
 import { GoogleAuthModal } from './components/GoogleAuthModal';
+import { InstallQrModal } from './components/InstallQrModal';
 import { LandingSplash } from './components/LandingSplash';
 import { LocationSetupModal } from './components/LocationSetupModal';
 import { LostChildAlert } from './components/LostChildAlert';
@@ -73,6 +75,7 @@ export function App() {
   const [serverUrlDraft, setServerUrlDraft] = useState(() => getApiBaseUrl());
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
   const [showAuthModal, setShowAuthModal] = useState(false);
+  const [showInstallQrModal, setShowInstallQrModal] = useState(false);
   const [showLanding, setShowLanding] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return false;
@@ -228,6 +231,17 @@ export function App() {
             >
               <Coins className="h-4 w-4 text-amber-700" />
               <span>{remainingCredits === null ? '∞' : `${remainingCredits} cr`}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setShowInstallQrModal(true)}
+              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+              title="Share App Install QR Code"
+              aria-label="Share App Install QR Code"
+            >
+              <QrCode className="h-4 w-4 text-[#5D3A2E]" />
+              <span className="hidden sm:inline">Share QR</span>
             </button>
 
             <button
@@ -432,8 +446,15 @@ export function App() {
         onSessionChanged={(next) => {
           setAuthSession(next);
           refreshRewards();
+          loadBackendState();
         }}
         onClose={() => setShowAuthModal(false)}
+      />
+
+      {/* App Install QR Code Modal */}
+      <InstallQrModal
+        isOpen={showInstallQrModal}
+        onClose={() => setShowInstallQrModal(false)}
       />
 
       {/* First-time & Reusable Location Onboarding Modal */}

@@ -8,9 +8,40 @@ import type {
   NearbyPharmacy,
   ProductScanResult,
 } from '../types/civic';
+import { loadAuthSession } from './authService';
 
 const SERVER_URL_KEY = 'civiclens_server_url_v1';
+const DEVICE_ID_KEY = 'civiclens_device_id_v1';
 const DEFAULT_CLOUD_API_URL = 'https://civiclens-api.civiclens-bharatvoice.workers.dev';
+
+export function getOrCreateDeviceId(): string {
+  try {
+    const existing = localStorage.getItem(DEVICE_ID_KEY);
+    if (existing && existing.trim().length >= 8) {
+      return existing.trim();
+    }
+    const generated =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `dev-${Date.now()}-${Math.random().toString(36).slice(2, 12)}`;
+    localStorage.setItem(DEVICE_ID_KEY, generated);
+    return generated;
+  } catch {
+    return `dev-ephemeral-${Math.random().toString(36).slice(2, 12)}`;
+  }
+}
+
+function buildIdentityHeaders(extra?: Record<string, string>): Record<string, string> {
+  const headers: Record<string, string> = {
+    'X-CivicLens-Device-Id': getOrCreateDeviceId(),
+    ...(extra || {}),
+  };
+  const session = loadAuthSession();
+  if (session?.token) {
+    headers['Authorization'] = `Bearer ${session.token}`;
+  }
+  return headers;
+}
 
 export function getApiBaseUrl(): string {
   try {
@@ -120,7 +151,7 @@ export async function saveComplaintToBackend(params: {
 }): Promise<CivicReport> {
   const res = await fetch(`${getApiBaseUrl()}/api/complaints`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: buildIdentityHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(params),
   });
 
@@ -148,7 +179,9 @@ export async function fetchComplaintsFromBackend(params?: {
   if (params?.q) search.set('q', params.q);
   if (params?.status) search.set('status', params.status);
 
-  const res = await fetch(`${getApiBaseUrl()}/api/complaints?${search.toString()}`);
+  const res = await fetch(`${getApiBaseUrl()}/api/complaints?${search.toString()}`, {
+    headers: buildIdentityHeaders(),
+  });
   const data = await parseJsonStrict(res);
   if (!res.ok) {
     throw new Error(
@@ -174,7 +207,7 @@ export async function updateComplaintStatusOnBackend(
     `${getApiBaseUrl()}/api/complaints/${encodeURIComponent(id)}/status`,
     {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildIdentityHeaders({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ status, note }),
     }
   );

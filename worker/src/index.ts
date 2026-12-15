@@ -140,7 +140,38 @@ function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
     'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-CivicLens-Device-Id',
+  };
+}
+
+async function resolveOwnerIdentifiers(
+  request: Request,
+  env: Env
+): Promise<{ primaryOwnerId: string | null; allowedOwnerIds: string[] }> {
+  const allowedOwnerIds: string[] = [];
+  let userOwnerId: string | null = null;
+  let deviceOwnerId: string | null = null;
+
+  const authHeader = request.headers.get('Authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (token) {
+    const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
+    const payload = await verifySessionToken(token, secret);
+    if (payload && typeof payload.sub === 'string' && payload.sub.trim()) {
+      userOwnerId = `user:${payload.sub.trim()}`;
+      allowedOwnerIds.push(userOwnerId);
+    }
+  }
+
+  const rawDeviceId = (request.headers.get('X-CivicLens-Device-Id') || '').trim();
+  if (rawDeviceId && rawDeviceId.length >= 8 && rawDeviceId.length <= 128) {
+    deviceOwnerId = `device:${rawDeviceId}`;
+    allowedOwnerIds.push(deviceOwnerId);
+  }
+
+  return {
+    primaryOwnerId: userOwnerId || deviceOwnerId,
+    allowedOwnerIds,
   };
 }
 
@@ -1027,8 +1058,19 @@ export default {
         const q = (url.searchParams.get('q') || '').trim().toLowerCase();
         const statusFilter = (url.searchParams.get('status') || '').trim();
 
-        const whereClauses: string[] = [];
-        const params: unknown[] = [];
+        const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
+        if (allowedOwnerIds.length === 0) {
+          return json({
+            page,
+            limit,
+            total: 0,
+            items: [],
+          });
+        }
+
+        const ownerPlaceholders = allowedOwnerIds.map(() => '?').join(', ');
+        const whereClauses: string[] = [`owner_id IN (${ownerPlaceholders})`];
+        const params: unknown[] = [...allowedOwnerIds];
 
         if (q) {
           whereClauses.push(
@@ -1093,6 +1135,11 @@ export default {
           return json({ error: 'imageBase64, location, and analysis are required.' }, 400);
         }
 
+        const { primaryOwnerId } = await resolveOwnerIdentifiers(request, env);
+        if (!primaryOwnerId) {
+          return json({ error: 'Device or account session identifier is required.' }, 400);
+        }
+
         if (body.clientRequestId) {
           const existing = await env.DB.prepare(
             `SELECT * FROM complaints WHERE client_request_id = ?`
@@ -1119,16 +1166,17 @@ export default {
 
         await env.DB.prepare(
           `INSERT INTO complaints (
-            id, client_request_id, created_at, updated_at, image_data,
+            id, client_request_id, owner_id, created_at, updated_at, image_data,
             latitude, longitude, address, ward, city, municipal_authority, authority_verified,
             issue_category, issue_title, issue_description, category_reasoning,
             severity, confidence_score, responsible_department, suggested_solution,
             estimated_urgency, source_type, application_language, whatsapp_application_text, status
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
           .bind(
             id,
             body.clientRequestId ? String(body.clientRequestId) : null,
+            primaryOwnerId,
             nowIso,
             nowIso,
             body.imageBase64,
@@ -1188,11 +1236,15 @@ export default {
           return json({ error: 'Invalid complaint status.' }, 400);
         }
 
-        const existing = await env.DB.prepare(`SELECT id FROM complaints WHERE id = ?`)
+        const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
+        const existing = await env.DB.prepare(`SELECT id, owner_id FROM complaints WHERE id = ?`)
           .bind(id)
-          .first();
+          .first<{ id: string; owner_id: string | null }>();
         if (!existing) {
           return json({ error: 'Complaint not found.' }, 404);
+        }
+        if (!existing.owner_id || !allowedOwnerIds.includes(String(existing.owner_id))) {
+          return json({ error: 'Not authorized to update this complaint.' }, 403);
         }
 
         const nowIso = new Date().toISOString();
