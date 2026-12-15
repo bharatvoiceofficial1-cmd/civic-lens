@@ -24,7 +24,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: 'npm'
 
       - name: Set up Java 21 (Temurin)
         uses: actions/setup-java@v4
@@ -39,7 +38,8 @@ jobs:
 
       - name: Install dependencies and build web bundle
         run: |
-          npm install
+          rm -f package-lock.json
+          npm install --legacy-peer-deps
           npm run build
           npx cap sync android
 
