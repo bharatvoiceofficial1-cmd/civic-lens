@@ -271,6 +271,25 @@ export default {
         });
       }
 
+      if (request.method === 'GET' && path === '/download/apk') {
+        const upstreamUrl =
+          'https://github.com/bharatvoiceofficial1-cmd/civic-lens/raw/main/CivicLens-AI-debug.apk';
+        const apkRes = await fetch(upstreamUrl, {
+          redirect: 'follow',
+          cf: { cacheTtl: 0, cacheEverything: false },
+        });
+        if (!apkRes.ok || !apkRes.body) {
+          return json({ error: 'Latest APK is temporarily unavailable.' }, 502);
+        }
+        const headers = new Headers(corsHeaders());
+        headers.set('Content-Type', 'application/vnd.android.package-archive');
+        headers.set('Content-Disposition', 'attachment; filename="CivicLens-AI-debug.apk"');
+        headers.set('Cache-Control', 'no-store, max-age=0');
+        const len = apkRes.headers.get('Content-Length');
+        if (len) headers.set('Content-Length', len);
+        return new Response(apkRes.body, { status: 200, headers });
+      }
+
       if (request.method === 'POST' && path === '/api/auth/register') {
         const body = (await request.json()) as {
           name?: string;

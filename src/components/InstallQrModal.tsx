@@ -3,7 +3,7 @@ import QRCode from 'qrcode';
 import { useEffect, useState } from 'react';
 
 export const DIRECT_APK_DOWNLOAD_URL =
-  'https://github.com/bharatvoiceofficial1-cmd/civic-lens/releases/download/latest-apk/CivicLens-AI-debug.apk';
+  'https://civiclens-api.civiclens-bharatvoice.workers.dev/download/apk';
 
 interface InstallQrModalProps {
   isOpen: boolean;
