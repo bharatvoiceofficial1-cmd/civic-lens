@@ -116,14 +116,14 @@ export function GoogleAuthModal({
       <div className="clay-card w-full max-w-md p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="neu-inset flex h-11 w-11 items-center justify-center text-[#5D3A2E]">
-              <User className="h-5 w-5" />
+            <div className="neu-inset flex h-11 w-11 items-center justify-center text-white">
+              <User className="h-4 w-4" />
             </div>
             <div>
-              <h2 id="auth-modal-title" className="text-lg font-bold text-[#2B1D19]">
+              <h2 id="auth-modal-title" className="text-lg font-bold text-white">
                 {session ? 'Your Account' : mode === 'login' ? 'Log In' : 'Create Account'}
               </h2>
-              <p className="text-xs text-[#6D4C41]">
+              <p className="text-xs text-zinc-400">
                 Sync your citizen profile &amp; Civic Sevak Certificate
               </p>
             </div>
@@ -131,10 +131,10 @@ export function GoogleAuthModal({
           <button
             type="button"
             onClick={onClose}
-            className="clay-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#6D4C41]"
+            className="clay-btn flex h-10 w-10 cursor-pointer items-center justify-center text-zinc-400"
             aria-label="Close"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
@@ -145,18 +145,18 @@ export function GoogleAuthModal({
                 <img
                   src={session.user.picture}
                   alt={session.user.name}
-                  className="h-12 w-12 rounded-xl border border-stone-300 object-cover"
+                  className="h-12 w-12 rounded-xl border border-white/10 object-cover"
                 />
               ) : (
-                <div className="clay-btn flex h-12 w-12 items-center justify-center text-[#3E2723]">
+                <div className="clay-btn flex h-12 w-12 items-center justify-center text-zinc-100">
                   <User className="h-6 w-6" />
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-[#2B1D19]">{session.user.name}</p>
-                <p className="truncate font-mono text-xs text-[#6D4C41]">{session.user.email}</p>
+                <p className="truncate text-sm font-bold text-white">{session.user.name}</p>
+                <p className="truncate font-mono text-xs text-zinc-400">{session.user.email}</p>
               </div>
-              <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-700" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300" />
             </div>
 
             <button
@@ -179,7 +179,7 @@ export function GoogleAuthModal({
                   setError(null);
                 }}
                 className={`min-h-[38px] cursor-pointer rounded-xl text-xs font-bold transition-all ${
-                  mode === 'login' ? 'clay-btn text-[#3E2723]' : 'text-[#6D4C41]'
+                  mode === 'login' ? 'clay-btn text-zinc-100' : 'text-zinc-400'
                 }`}
               >
                 Log In
@@ -191,7 +191,7 @@ export function GoogleAuthModal({
                   setError(null);
                 }}
                 className={`min-h-[38px] cursor-pointer rounded-xl text-xs font-bold transition-all ${
-                  mode === 'signup' ? 'clay-btn text-[#3E2723]' : 'text-[#6D4C41]'
+                  mode === 'signup' ? 'clay-btn text-zinc-100' : 'text-zinc-400'
                 }`}
               >
                 Sign Up
@@ -201,7 +201,7 @@ export function GoogleAuthModal({
             <form onSubmit={handleSubmit} className="space-y-3">
               {mode === 'signup' && (
                 <div>
-                  <label className="mb-1 block text-xs font-bold text-[#4E342E]">
+                  <label className="mb-1 block text-xs font-bold text-zinc-200">
                     Full Name
                   </label>
                   <input
@@ -210,13 +210,13 @@ export function GoogleAuthModal({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder="Enter your name"
-                    className="neu-inset min-h-[44px] w-full px-3.5 py-2 text-sm text-[#2B1D19] outline-none"
+                    className="neu-inset min-h-[44px] w-full px-3.5 py-2 text-sm text-white outline-none"
                   />
                 </div>
               )}
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#4E342E]">
+                <label className="mb-1 block text-xs font-bold text-zinc-200">
                   Email Address
                 </label>
                 <input
@@ -225,12 +225,12 @@ export function GoogleAuthModal({
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@example.com"
-                  className="neu-inset min-h-[44px] w-full px-3.5 py-2 text-sm text-[#2B1D19] outline-none"
+                  className="neu-inset min-h-[44px] w-full px-3.5 py-2 text-sm text-white outline-none"
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-bold text-[#4E342E]">
+                <label className="mb-1 block text-xs font-bold text-zinc-200">
                   Password
                 </label>
                 <input
@@ -240,7 +240,7 @@ export function GoogleAuthModal({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="neu-inset min-h-[44px] w-full px-3.5 py-2 text-sm text-[#2B1D19] outline-none"
+                  className="neu-inset min-h-[44px] w-full px-3.5 py-2 text-sm text-white outline-none"
                 />
               </div>
 
@@ -270,7 +270,7 @@ export function GoogleAuthModal({
             </form>
 
             {clientId && (
-              <div className="border-t border-stone-300/60 pt-3">
+              <div className="border-t border-white/10 pt-3">
                 <div ref={gsiContainerRef} className="flex justify-center" />
               </div>
             )}

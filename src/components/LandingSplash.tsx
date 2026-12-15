@@ -1,4 +1,3 @@
-import { ArrowRight } from 'lucide-react';
 import { useEffect } from 'react';
 import { CivicLensLogo } from './CivicLensLogo';
 
@@ -10,41 +9,39 @@ export function LandingSplash({ onFinish }: LandingSplashProps) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       onFinish();
-    }, 2200);
+    }, 10000);
     return () => window.clearTimeout(timer);
   }, [onFinish]);
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#F6F1EC] px-6 py-12 text-center"
+      className="splash-exit fixed inset-0 z-50 flex flex-col items-center justify-between bg-black px-6 py-14 text-center"
       role="region"
-      aria-label="Welcome to CivicLens AI"
+      aria-label="Welcome to CivicLens"
     >
-      <div className="h-6" />
+      <div className="h-4" />
 
-      <div className="flex flex-col items-center">
-        {/* Telegram-style spring emblem entrance */}
-        <div className="telegram-pop clay-card flex h-28 w-28 items-center justify-center p-4">
-          <CivicLensLogo className="h-20 w-20" />
+      <div className="relative flex flex-col items-center">
+        {/* Telegram-style concentric pulse rings + spring emblem entrance */}
+        <div className="relative flex items-center justify-center">
+          <div className="splash-ring-outer pointer-events-none absolute h-40 w-40 rounded-3xl border border-white/10" />
+          <div className="splash-ring-inner pointer-events-none absolute h-32 w-32 rounded-3xl border border-white/15" />
+          <div className="telegram-pop flex h-24 w-24 items-center justify-center rounded-3xl border border-white/15 bg-[#0B0B0D] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.95)]">
+            <CivicLensLogo className="h-16 w-16" />
+          </div>
         </div>
 
-        <h1 className="telegram-fade-up mt-7 font-display text-3xl font-bold tracking-tight text-[#2B1D19]">
-          CivicLens AI
+        <h1 className="telegram-fade-up mt-9 font-display text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
+          CivicLens
         </h1>
-        <p className="telegram-fade-up-delay mt-2.5 max-w-xs text-sm leading-relaxed text-[#6D4C41]">
-          Report civic issues, scan medicines, and send 112 child alerts in seconds.
+        <p className="telegram-fade-up-delay mt-2.5 max-w-xs text-xs font-medium tracking-[0.18em] text-zinc-400 uppercase">
+          Civic &amp; Health Accountability
         </p>
       </div>
 
-      <div className="telegram-fade-up-delay w-full max-w-xs">
-        <button
-          type="button"
-          onClick={onFinish}
-          className="clay-btn-primary flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 px-5 py-3 text-sm font-bold"
-        >
-          Continue
-          <ArrowRight className="h-4 w-4" />
-        </button>
+      {/* Subtle 10-second hairline progress indicator (no buttons) */}
+      <div className="w-40 overflow-hidden rounded-sm bg-white/10">
+        <div className="splash-progress h-[2px] bg-white" />
       </div>
     </div>
   );

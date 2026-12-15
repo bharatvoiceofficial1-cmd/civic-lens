@@ -177,10 +177,10 @@ export function MedicineScanner({
       <div className="space-y-6 lg:col-span-5">
         <section className="clay-card p-5">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
               MedScan AI · Step 1
             </span>
-            <h2 className="text-lg font-bold text-[#2B1D19]">Upload Medicine Photo</h2>
+            <h2 className="text-lg font-bold text-white">Upload Medicine Photo</h2>
           </div>
 
           <input
@@ -193,8 +193,8 @@ export function MedicineScanner({
 
           {imageProcessing ? (
             <div className="neu-inset mt-4 flex h-52 flex-col items-center justify-center">
-              <Loader2 className="h-7 w-7 animate-spin text-[#5D3A2E]" />
-              <p className="mt-2 text-sm font-bold text-[#4E342E]">Preparing photo...</p>
+              <Loader2 className="h-4 w-4 animate-spin text-white" />
+              <p className="mt-2 text-sm font-bold text-zinc-200">Preparing photo...</p>
             </div>
           ) : imagePreview ? (
             <div className="mt-4 space-y-3">
@@ -206,12 +206,12 @@ export function MedicineScanner({
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-emerald-800">Medicine photo ready</span>
+                <span className="text-xs font-bold text-emerald-300">Medicine photo ready</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={handleUploadClick}
-                    className="clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+                    className="clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold text-zinc-100"
                   >
                     Change
                   </button>
@@ -231,10 +231,10 @@ export function MedicineScanner({
             </div>
           ) : (
             <div className="neu-inset mt-4 p-5 text-center">
-              <p className="text-sm font-bold text-[#2B1D19]">
+              <p className="text-sm font-bold text-white">
                 Scan a medicine strip, box, or bottle
               </p>
-              <p className="mt-1 text-xs text-[#6D4C41]">
+              <p className="mt-1 text-xs text-zinc-400">
                 AI will explain its usage, timing, generic alternatives, and locate nearby medical shops.
               </p>
               <button
@@ -254,15 +254,15 @@ export function MedicineScanner({
         <section className="clay-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-[#5D3A2E]" />
-              <span className="text-xs font-bold text-[#2B1D19]">
+              <MapPin className="h-4 w-4 text-white" />
+              <span className="text-xs font-bold text-white">
                 {savedLocation ? savedLocation.ward : 'No saved location'}
               </span>
             </div>
             <button
               type="button"
               onClick={onOpenLocationModal}
-              className="clay-btn min-h-[34px] cursor-pointer px-3 py-1 text-xs font-bold text-[#3E2723]"
+              className="clay-btn min-h-[34px] cursor-pointer px-3 py-1 text-xs font-bold text-zinc-100"
             >
               Change
             </button>
@@ -271,9 +271,9 @@ export function MedicineScanner({
           <div>
             <label
               htmlFor="med-lang"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#4E342E]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-zinc-200"
             >
-              <Globe className="h-3.5 w-3.5 text-[#5D3A2E]" />
+              <Globe className="h-3.5 w-3.5 text-white" />
               Explanation Language
             </label>
             <select
@@ -283,7 +283,7 @@ export function MedicineScanner({
                 setLanguage(e.target.value);
                 localStorage.setItem('civiclens_lang', e.target.value);
               }}
-              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-[#2B1D19] outline-none"
+              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-white outline-none"
             >
               {LANGUAGES.map((l) => (
                 <option key={l} value={l}>
@@ -324,22 +324,22 @@ export function MedicineScanner({
       {/* Right: Medicine Details + Nearby Medical Shops */}
       <div className="space-y-6 lg:col-span-7">
         <section className="clay-card p-5 sm:p-6">
-          <div className="border-b border-stone-300/60 pb-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+          <div className="border-b border-white/10 pb-4">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
               MedScan AI · Details &amp; Timing
             </span>
-            <h2 className="text-xl font-bold text-[#2B1D19]">Medicine Information</h2>
+            <h2 className="text-xl font-bold text-white">Medicine Information</h2>
           </div>
 
           {!medicine ? (
             <div className="flex flex-col items-center justify-center py-12 text-center">
-              <div className="neu-inset flex h-16 w-16 items-center justify-center text-[#6D4C41]">
-                <Pill className="h-7 w-7" />
+              <div className="neu-inset flex h-16 w-16 items-center justify-center text-zinc-400">
+                <Pill className="h-4 w-4" />
               </div>
-              <h3 className="mt-4 text-base font-bold text-[#2B1D19]">
+              <h3 className="mt-4 text-base font-bold text-white">
                 Upload a medicine photo to inspect
               </h3>
-              <p className="mt-1.5 max-w-md text-sm text-[#6D4C41]">
+              <p className="mt-1.5 max-w-md text-sm text-zinc-400">
                 Get composition, usage instructions, timing, generic alternatives, and nearby medical shops on Google Maps.
               </p>
             </div>
@@ -351,46 +351,46 @@ export function MedicineScanner({
           ) : (
             <div className="mt-5 space-y-4">
               <div className="neu-inset p-4">
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                   {medicine.category}
                 </span>
-                <h3 className="mt-0.5 text-xl font-bold text-[#2B1D19]">
+                <h3 className="mt-0.5 text-xl font-bold text-white">
                   {medicine.medicine_name}
                 </h3>
-                <p className="mt-1 font-mono text-xs text-[#6D4C41]">
+                <p className="mt-1 font-mono text-xs text-zinc-400">
                   Composition: {medicine.generic_composition}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div className="neu-inset p-3.5 text-xs">
-                  <p className="font-bold text-[#4E342E]">What It Is Used For</p>
-                  <p className="mt-1 leading-relaxed text-[#2B1D19]">
+                  <p className="font-bold text-zinc-200">What It Is Used For</p>
+                  <p className="mt-1 leading-relaxed text-white">
                     {medicine.what_it_is_used_for}
                   </p>
                 </div>
                 <div className="neu-inset p-3.5 text-xs">
-                  <p className="flex items-center gap-1 font-bold text-[#4E342E]">
+                  <p className="flex items-center gap-1 font-bold text-zinc-200">
                     <Clock className="h-3.5 w-3.5" />
                     Best Time &amp; How To Use
                   </p>
-                  <p className="mt-1 leading-relaxed text-[#2B1D19]">
+                  <p className="mt-1 leading-relaxed text-white">
                     <strong>Timing:</strong> {medicine.best_time_to_take}
                   </p>
-                  <p className="mt-1 leading-relaxed text-[#2B1D19]">
+                  <p className="mt-1 leading-relaxed text-white">
                     <strong>Usage:</strong> {medicine.how_to_use}
                   </p>
                 </div>
               </div>
 
               <div className="neu-inset p-3.5 text-xs">
-                <p className="font-bold text-emerald-900">Affordable Generic Alternative</p>
-                <p className="mt-1 text-[#2B1D19]">{medicine.generic_alternative}</p>
+                <p className="font-bold text-emerald-300">Affordable Generic Alternative</p>
+                <p className="mt-1 text-white">{medicine.generic_alternative}</p>
               </div>
 
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-950">
+              <div className="rounded-xl border border-white/15 bg-white/5 p-3.5 text-xs text-amber-950">
                 <p className="flex items-center gap-1.5 font-bold">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" />
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-zinc-200" />
                   Safety Warnings &amp; Disclaimer
                 </p>
                 <p className="mt-1">{medicine.key_warnings}</p>
@@ -402,12 +402,12 @@ export function MedicineScanner({
 
         {/* Nearby Medical Shops */}
         <section className="clay-card p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300/60 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
             <div>
-              <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+              <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                 Nearby Pharmacies
               </span>
-              <h2 className="text-lg font-bold text-[#2B1D19]">
+              <h2 className="text-lg font-bold text-white">
                 Medical Shops Near Your Saved Location
               </h2>
             </div>
@@ -423,12 +423,12 @@ export function MedicineScanner({
           </div>
 
           {loadingPharmacies ? (
-            <div className="flex items-center justify-center py-8 text-xs font-bold text-[#6D4C41]">
+            <div className="flex items-center justify-center py-8 text-xs font-bold text-zinc-400">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               Searching nearby medical shops...
             </div>
           ) : pharmacies.length === 0 ? (
-            <div className="neu-inset mt-4 p-4 text-center text-xs text-[#6D4C41]">
+            <div className="neu-inset mt-4 p-4 text-center text-xs text-zinc-400">
               {pharmacyNotice ||
                 'Scan a medicine or tap "Open Google Maps" above to view nearby medical shops.'}
             </div>
@@ -441,14 +441,14 @@ export function MedicineScanner({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="truncate text-sm font-bold text-[#2B1D19]">{shop.name}</p>
-                      <span className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-[#5D3A2E]">
+                      <p className="truncate text-sm font-bold text-white">{shop.name}</p>
+                      <span className="rounded-lg bg-white px-2 py-0.5 font-mono text-[11px] font-bold text-white">
                         {shop.distance_km} km
                       </span>
                     </div>
-                    <p className="mt-0.5 text-xs text-[#6D4C41]">{shop.address}</p>
+                    <p className="mt-0.5 text-xs text-zinc-400">{shop.address}</p>
                     {shop.opening_hours && (
-                      <p className="mt-0.5 font-mono text-[11px] text-[#6D4C41]">
+                      <p className="mt-0.5 font-mono text-[11px] text-zinc-400">
                         Hours: {shop.opening_hours}
                       </p>
                     )}
@@ -457,7 +457,7 @@ export function MedicineScanner({
                     {shop.phone ? (
                       <a
                         href={`tel:${shop.phone}`}
-                        className="clay-btn inline-flex min-h-[36px] items-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-800"
+                        className="clay-btn inline-flex min-h-[36px] items-center gap-1 px-3 py-1.5 text-xs font-bold text-emerald-300"
                       >
                         <Phone className="h-3.5 w-3.5" />
                         {shop.phone}
@@ -469,7 +469,7 @@ export function MedicineScanner({
                         )}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="clay-btn inline-flex min-h-[36px] items-center gap-1 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+                        className="clay-btn inline-flex min-h-[36px] items-center gap-1 px-3 py-1.5 text-xs font-bold text-zinc-100"
                       >
                         <Phone className="h-3.5 w-3.5" />
                         Find Phone

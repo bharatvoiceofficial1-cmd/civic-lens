@@ -129,19 +129,19 @@ export function App() {
   const remainingCredits = getRemainingCredits(rewardState);
 
   return (
-    <div className="min-h-screen bg-[#F6F1EC] pb-28 text-[#2B1D19] md:pb-10">
+    <div className="min-h-screen bg-black pb-28 text-zinc-100 md:pb-10">
       {showLanding && <LandingSplash onFinish={() => setShowLanding(false)} />}
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-[#E5DDD4] bg-[#F6F1EC]/95 backdrop-blur-md">
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-black/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <CivicLensLogo className="h-10 w-10 shrink-0 sm:h-11 sm:w-11" />
+            <CivicLensLogo className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
             <div>
-              <h1 className="font-display text-base font-bold tracking-tight text-[#2B1D19] sm:text-lg">
-                CivicLens AI
+              <h1 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+                CivicLens
               </h1>
-              <p className="hidden text-xs text-[#6D4C41] sm:block">
+              <p className="hidden text-[11px] font-medium tracking-wider text-zinc-400 uppercase sm:block">
                 Civic &amp; Health Accountability
               </p>
             </div>
@@ -163,13 +163,13 @@ export function App() {
                   key={id}
                   type="button"
                   onClick={() => setActiveTab(id)}
-                  className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                  className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
                     activeTab === id
-                      ? 'clay-nav-active'
-                      : 'text-[#6D4C41] hover:bg-white/60 hover:text-[#2B1D19]'
+                      ? 'clay-nav-active text-white'
+                      : 'text-zinc-400 hover:bg-white/5 hover:text-white'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-3.5 w-3.5 text-white" />
                   {label}
                 </button>
               ))}
@@ -178,31 +178,31 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('rewards')}
-              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 font-mono text-xs font-bold text-[#3E2723]"
+              className="clay-btn inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs font-semibold text-white"
               title="Daily Credits Remaining"
             >
-              <Coins className="h-4 w-4 text-amber-700" />
+              <Coins className="h-3.5 w-3.5 text-white" />
               <span>{remainingCredits === null ? '∞' : `${remainingCredits} cr`}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowInstallQrModal(true)}
-              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+              className="clay-btn inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white"
               title="Share App Install QR Code"
               aria-label="Share App Install QR Code"
             >
-              <QrCode className="h-4 w-4 text-[#5D3A2E]" />
+              <QrCode className="h-3.5 w-3.5 text-white" />
               <span className="hidden sm:inline">Share QR</span>
             </button>
 
             <button
               type="button"
               onClick={() => setShowLocationModal(true)}
-              className="clay-btn hidden min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723] sm:inline-flex"
+              className="clay-btn hidden min-h-[38px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white sm:inline-flex"
               title="Change Saved Location"
             >
-              <MapPin className="h-4 w-4 text-amber-800" />
+              <MapPin className="h-3.5 w-3.5 text-white" />
               <span className="max-w-[96px] truncate">
                 {savedLocation?.city || 'Location'}
               </span>
@@ -211,17 +211,17 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowAuthModal(true)}
-              className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+              className="clay-btn inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white"
               title="Account"
             >
               {authSession?.user.picture ? (
                 <img
                   src={authSession.user.picture}
                   alt={authSession.user.name}
-                  className="h-5 w-5 rounded-md object-cover"
+                  className="h-4 w-4 rounded-sm object-cover"
                 />
               ) : (
-                <User className="h-4 w-4 text-[#5D3A2E]" />
+                <User className="h-3.5 w-3.5 text-white" />
               )}
               <span className="max-w-[72px] truncate">
                 {authSession ? authSession.user.name.split(' ')[0] : 'Log In'}
@@ -234,38 +234,40 @@ export function App() {
                 setServerUrlDraft(getApiBaseUrl());
                 setShowServerModal(true);
               }}
-              className={`clay-btn hidden min-h-[42px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold sm:inline-flex ${
-                backendStatus.online ? 'text-emerald-800' : 'text-amber-900'
-              }`}
+              className="clay-btn hidden min-h-[38px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-white sm:inline-flex"
               title="Backend Connection Status"
             >
               {backendStatus.online ? (
-                <Wifi className="h-4 w-4" />
+                <Wifi className="h-3.5 w-3.5 text-white" />
               ) : (
-                <WifiOff className="h-4 w-4" />
+                <WifiOff className="h-3.5 w-3.5 text-zinc-400" />
               )}
             </button>
           </div>
         </div>
 
         {/* Mobile-only Location Strip so header never crowds */}
-        <div className="flex items-center justify-between border-t border-[#E5DDD4]/80 px-4 py-2 sm:hidden">
+        <div className="flex items-center justify-between border-t border-white/10 px-4 py-2 sm:hidden">
           <button
             type="button"
             onClick={() => setShowLocationModal(true)}
-            className="flex min-w-0 items-center gap-1.5 text-xs font-bold text-[#4E342E]"
+            className="flex min-w-0 items-center gap-1.5 text-xs font-medium text-zinc-300"
           >
-            <MapPin className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+            <MapPin className="h-3 w-3 shrink-0 text-white" />
             <span className="truncate">
               {savedLocation ? `${savedLocation.ward}` : 'Tap to set your location'}
             </span>
           </button>
           <span
-            className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-bold ${
-              backendStatus.online ? 'text-emerald-800' : 'text-amber-900'
+            className={`inline-flex shrink-0 items-center gap-1 text-[11px] font-medium ${
+              backendStatus.online ? 'text-zinc-200' : 'text-zinc-500'
             }`}
           >
-            {backendStatus.online ? <Wifi className="h-3 w-3" /> : <WifiOff className="h-3 w-3" />}
+            {backendStatus.online ? (
+              <Wifi className="h-3 w-3 text-white" />
+            ) : (
+              <WifiOff className="h-3 w-3 text-zinc-500" />
+            )}
             {backendStatus.online ? 'Online' : 'Offline'}
           </span>
         </div>
@@ -315,7 +317,7 @@ export function App() {
       {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="safe-bottom-nav fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-1.5 pt-2 backdrop-blur-md lg:hidden"
+        className="safe-bottom-nav fixed right-0 bottom-0 left-0 z-30 border-t border-white/10 bg-black/95 px-1.5 pt-2 backdrop-blur-md lg:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-6 gap-1">
           {(
@@ -332,13 +334,13 @@ export function App() {
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
+              className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-semibold transition-all ${
                 activeTab === id
-                  ? 'clay-nav-active'
-                  : 'text-[#6D4C41] hover:text-[#2B1D19]'
+                  ? 'clay-nav-active text-white'
+                  : 'text-zinc-400 hover:text-white'
               }`}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-3.5 w-3.5 text-white" />
               {label}
             </button>
           ))}
@@ -375,19 +377,19 @@ export function App() {
       {/* Backend Server URL Modal */}
       {showServerModal && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-stone-950/45 p-4 backdrop-blur-xs"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
           role="dialog"
           aria-modal="true"
         >
           <div className="clay-card w-full max-w-md p-6">
             <div className="flex items-start justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="neu-inset flex h-11 w-11 items-center justify-center text-[#5D3A2E]">
-                  <Server className="h-5 w-5" />
+                <div className="neu-inset flex h-10 w-10 items-center justify-center text-white">
+                  <Server className="h-4 w-4 text-white" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-[#2B1D19]">Backend Server URL</h2>
-                  <p className="text-xs text-[#6D4C41]">
+                  <h2 className="text-lg font-bold text-white">Backend Server URL</h2>
+                  <p className="text-xs text-zinc-400">
                     Connected to CivicLens cloud API
                   </p>
                 </div>
@@ -395,15 +397,15 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowServerModal(false)}
-                className="clay-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#6D4C41]"
+                className="clay-btn flex h-9 w-9 cursor-pointer items-center justify-center text-white"
                 aria-label="Close"
               >
-                <X className="h-5 w-5" />
+                <X className="h-4 w-4 text-white" />
               </button>
             </div>
 
             <div className="mt-5 space-y-3">
-              <label className="block text-xs font-bold uppercase tracking-wider text-[#4E342E]">
+              <label className="block text-xs font-bold uppercase tracking-wider text-zinc-300">
                 Server Base URL
               </label>
               <input
@@ -411,7 +413,7 @@ export function App() {
                 value={serverUrlDraft}
                 onChange={(e) => setServerUrlDraft(e.target.value)}
                 placeholder="https://civiclens-api.civiclens-bharatvoice.workers.dev"
-                className="neu-inset min-h-[44px] w-full px-3.5 py-2 font-mono text-sm text-[#2B1D19] outline-none"
+                className="neu-inset min-h-[44px] w-full px-3.5 py-2 font-mono text-sm text-white outline-none"
               />
             </div>
 
@@ -419,7 +421,7 @@ export function App() {
               <button
                 type="button"
                 onClick={() => setShowServerModal(false)}
-                className="clay-btn min-h-[44px] cursor-pointer px-4 py-2 text-sm font-bold text-[#4E342E]"
+                className="clay-btn min-h-[44px] cursor-pointer px-4 py-2 text-sm font-bold text-white"
               >
                 Cancel
               </button>

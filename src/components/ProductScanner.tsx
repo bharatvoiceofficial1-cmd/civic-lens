@@ -169,10 +169,10 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
       <div className="space-y-6 lg:col-span-5">
         <section className="clay-card p-5">
           <div>
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
               Barcode AI · Step 1
             </span>
-            <h2 className="text-lg font-bold text-[#2B1D19]">
+            <h2 className="text-lg font-bold text-white">
               Scan Product Barcode or Label
             </h2>
           </div>
@@ -187,8 +187,8 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
 
           {imageProcessing ? (
             <div className="neu-inset mt-4 flex h-48 flex-col items-center justify-center">
-              <Loader2 className="h-7 w-7 animate-spin text-[#5D3A2E]" />
-              <p className="mt-2 text-sm font-bold text-[#4E342E]">Reading barcode...</p>
+              <Loader2 className="h-4 w-4 animate-spin text-white" />
+              <p className="mt-2 text-sm font-bold text-zinc-200">Reading barcode...</p>
             </div>
           ) : imagePreview ? (
             <div className="mt-4 space-y-3">
@@ -200,12 +200,12 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-emerald-800">Photo ready</span>
+                <span className="text-xs font-bold text-emerald-300">Photo ready</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={handleUploadClick}
-                    className="clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+                    className="clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold text-zinc-100"
                   >
                     Change
                   </button>
@@ -225,10 +225,10 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
             </div>
           ) : (
             <div className="neu-inset mt-4 p-5 text-center">
-              <p className="text-sm font-bold text-[#2B1D19]">
+              <p className="text-sm font-bold text-white">
                 Groceries, Books, Medicines &amp; Packaged Goods
               </p>
-              <p className="mt-1 text-xs text-[#6D4C41]">
+              <p className="mt-1 text-xs text-zinc-400">
                 Upload the back barcode photo or enter the barcode digits below.
               </p>
               <button
@@ -249,9 +249,9 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
           <div>
             <label
               htmlFor="barcode-digits"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#4E342E]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-zinc-200"
             >
-              <ScanBarcode className="h-3.5 w-3.5 text-[#5D3A2E]" />
+              <ScanBarcode className="h-3.5 w-3.5 text-white" />
               Barcode / ISBN Number (Auto-detected or Manual)
             </label>
             <input
@@ -261,16 +261,16 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
               value={barcodeInput}
               onChange={(e) => setBarcodeInput(e.target.value)}
               placeholder="e.g., 8901058000290 or 9780143452126"
-              className="neu-inset min-h-[44px] w-full px-3.5 py-2 font-mono text-sm text-[#2B1D19] outline-none"
+              className="neu-inset min-h-[44px] w-full px-3.5 py-2 font-mono text-sm text-white outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="product-lang"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#4E342E]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-zinc-200"
             >
-              <Globe className="h-3.5 w-3.5 text-[#5D3A2E]" />
+              <Globe className="h-3.5 w-3.5 text-white" />
               Language
             </label>
             <select
@@ -280,7 +280,7 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
                 setLanguage(e.target.value);
                 localStorage.setItem('civiclens_lang', e.target.value);
               }}
-              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-[#2B1D19] outline-none"
+              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-white outline-none"
             >
               {LANGUAGES.map((l) => (
                 <option key={l} value={l}>
@@ -321,24 +321,24 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
       {/* Right: Product Info, Price, Precautions & Amazon Link */}
       <div className="lg:col-span-7">
         <section className="clay-card flex h-full flex-col p-5 sm:p-6">
-          <div className="border-b border-stone-300/60 pb-4">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+          <div className="border-b border-white/10 pb-4">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
               Barcode AI · Product &amp; Offers
             </span>
-            <h2 className="text-xl font-bold text-[#2B1D19]">
+            <h2 className="text-xl font-bold text-white">
               Product Brief, Price &amp; Precautions
             </h2>
           </div>
 
           {!product ? (
             <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
-              <div className="neu-inset flex h-16 w-16 items-center justify-center text-[#6D4C41]">
-                <ScanBarcode className="h-7 w-7" />
+              <div className="neu-inset flex h-16 w-16 items-center justify-center text-zinc-400">
+                <ScanBarcode className="h-4 w-4" />
               </div>
-              <h3 className="mt-4 text-base font-bold text-[#2B1D19]">
+              <h3 className="mt-4 text-base font-bold text-white">
                 Scan any product barcode
               </h3>
-              <p className="mt-1.5 max-w-md text-sm text-[#6D4C41]">
+              <p className="mt-1.5 max-w-md text-sm text-zinc-400">
                 View product details, printed MRP / price range, safety precautions, and jump straight to live offers on <strong>Amazon</strong>.
               </p>
             </div>
@@ -351,32 +351,32 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
             <div className="mt-5 space-y-4">
               <div className="neu-inset p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                     {product.category} · {product.brand}
                   </span>
                   {product.barcode_number && (
-                    <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-[#3E2723]">
+                    <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-zinc-100">
                       #{product.barcode_number}
                     </span>
                   )}
                 </div>
-                <h3 className="mt-1 text-xl font-bold text-[#2B1D19]">
+                <h3 className="mt-1 text-xl font-bold text-white">
                   {product.product_name}
                 </h3>
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-950">
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-950/40 px-3 py-1 text-xs font-bold text-emerald-950">
                   <Tag className="h-3.5 w-3.5" />
                   {product.price_info}
                 </p>
               </div>
 
               <div className="neu-inset p-4 text-sm">
-                <p className="font-bold text-[#4E342E]">Product Brief</p>
-                <p className="mt-1 leading-relaxed text-[#2B1D19]">{product.product_brief}</p>
+                <p className="font-bold text-zinc-200">Product Brief</p>
+                <p className="mt-1 leading-relaxed text-white">{product.product_brief}</p>
               </div>
 
-              <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-950">
+              <div className="rounded-xl border border-white/15 bg-white/5 p-4 text-sm text-amber-950">
                 <p className="flex items-center gap-1.5 font-bold">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-amber-700" />
+                  <ShieldAlert className="h-4 w-4 shrink-0 text-zinc-200" />
                   Precautions &amp; Warnings
                 </p>
                 <p className="mt-1 leading-relaxed">{product.precautions_and_warnings}</p>
@@ -397,7 +397,7 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
                   href={product.flipkart_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="clay-btn flex min-h-[48px] items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#3E2723]"
+                  className="clay-btn flex min-h-[48px] items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-zinc-100"
                 >
                   Compare on Flipkart
                   <ExternalLink className="h-4 w-4" />

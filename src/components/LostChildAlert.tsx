@@ -172,7 +172,7 @@ export function LostChildAlert({
             <span className="text-xs font-bold uppercase tracking-wider text-red-700">
               SafeGuard AI · Emergency 112
             </span>
-            <h2 className="text-lg font-bold text-[#2B1D19]">Upload Lost Child Photo</h2>
+            <h2 className="text-lg font-bold text-white">Upload Lost Child Photo</h2>
           </div>
 
           <input
@@ -185,8 +185,8 @@ export function LostChildAlert({
 
           {imageProcessing ? (
             <div className="neu-inset mt-4 flex h-52 flex-col items-center justify-center">
-              <Loader2 className="h-7 w-7 animate-spin text-[#5D3A2E]" />
-              <p className="mt-2 text-sm font-bold text-[#4E342E]">Preparing photo...</p>
+              <Loader2 className="h-4 w-4 animate-spin text-white" />
+              <p className="mt-2 text-sm font-bold text-zinc-200">Preparing photo...</p>
             </div>
           ) : imagePreview ? (
             <div className="mt-4 space-y-3">
@@ -198,12 +198,12 @@ export function LostChildAlert({
                 />
               </div>
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-emerald-800">Photo ready</span>
+                <span className="text-xs font-bold text-emerald-300">Photo ready</span>
                 <div className="flex gap-2">
                   <button
                     type="button"
                     onClick={handleUploadClick}
-                    className="clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+                    className="clay-btn min-h-[38px] cursor-pointer px-3 py-1.5 text-xs font-bold text-zinc-100"
                   >
                     Change
                   </button>
@@ -223,10 +223,10 @@ export function LostChildAlert({
             </div>
           ) : (
             <div className="neu-inset mt-4 p-5 text-center">
-              <p className="text-sm font-bold text-[#2B1D19]">
+              <p className="text-sm font-bold text-white">
                 Upload photo to alert Police (112)
               </p>
-              <p className="mt-1 text-xs text-[#6D4C41]">
+              <p className="mt-1 text-xs text-zinc-400">
                 AI inspects clothing, appearance, and combines it with whatever details the child shared.
               </p>
               <button
@@ -246,15 +246,15 @@ export function LostChildAlert({
         <section className="clay-card p-5 space-y-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-[#5D3A2E]" />
-              <span className="text-xs font-bold text-[#2B1D19]">
+              <MapPin className="h-4 w-4 text-white" />
+              <span className="text-xs font-bold text-white">
                 {savedLocation ? savedLocation.address : 'Location not set'}
               </span>
             </div>
             <button
               type="button"
               onClick={onOpenLocationModal}
-              className="clay-btn min-h-[34px] shrink-0 cursor-pointer px-3 py-1 text-xs font-bold text-[#3E2723]"
+              className="clay-btn min-h-[34px] shrink-0 cursor-pointer px-3 py-1 text-xs font-bold text-zinc-100"
             >
               Change
             </button>
@@ -263,7 +263,7 @@ export function LostChildAlert({
           <div>
             <label
               htmlFor="child-details"
-              className="mb-1.5 block text-xs font-bold text-[#4E342E]"
+              className="mb-1.5 block text-xs font-bold text-zinc-200"
             >
               Information Gathered from Child / Observations
             </label>
@@ -273,16 +273,16 @@ export function LostChildAlert({
               value={childDetails}
               onChange={(e) => setChildDetails(e.target.value)}
               placeholder="Example: Child does not know name or parent phone. Wearing blue shirt, speaks Hindi, found near railway station gate 2."
-              className="neu-inset w-full p-3 text-sm text-[#2B1D19] outline-none"
+              className="neu-inset w-full p-3 text-sm text-white outline-none"
             />
           </div>
 
           <div>
             <label
               htmlFor="child-lang"
-              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-[#4E342E]"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-zinc-200"
             >
-              <Globe className="h-3.5 w-3.5 text-[#5D3A2E]" />
+              <Globe className="h-3.5 w-3.5 text-white" />
               Application &amp; Alert Language
             </label>
             <select
@@ -292,7 +292,7 @@ export function LostChildAlert({
                 setLanguage(e.target.value);
                 localStorage.setItem('civiclens_lang', e.target.value);
               }}
-              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-[#2B1D19] outline-none"
+              className="neu-inset min-h-[44px] w-full cursor-pointer px-3 py-2 text-sm font-bold text-white outline-none"
             >
               {LANGUAGES.map((l) => (
                 <option key={l} value={l}>
@@ -333,12 +333,12 @@ export function LostChildAlert({
       {/* Right: Generated Application, Paragraph & 112 Police Dispatch */}
       <div className="lg:col-span-7">
         <section className="clay-card flex h-full flex-col p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300/60 pb-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
             <div>
               <span className="text-xs font-bold uppercase tracking-wider text-red-700">
                 Police Dispatch · 112 &amp; Childline 1098
               </span>
-              <h2 className="text-xl font-bold text-[#2B1D19]">
+              <h2 className="text-xl font-bold text-white">
                 Police Application &amp; Alert Paragraph
               </h2>
             </div>
@@ -352,7 +352,7 @@ export function LostChildAlert({
               </a>
               <a
                 href="tel:1098"
-                className="clay-btn inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+                className="clay-btn inline-flex min-h-[38px] items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-zinc-100"
               >
                 <PhoneCall className="h-3.5 w-3.5" />
                 1098 Childline
@@ -362,13 +362,13 @@ export function LostChildAlert({
 
           {!result ? (
             <div className="flex flex-1 flex-col items-center justify-center py-14 text-center">
-              <div className="neu-inset flex h-16 w-16 items-center justify-center text-[#6D4C41]">
-                <UserCheck className="h-7 w-7" />
+              <div className="neu-inset flex h-16 w-16 items-center justify-center text-zinc-400">
+                <UserCheck className="h-4 w-4" />
               </div>
-              <h3 className="mt-4 text-base font-bold text-[#2B1D19]">
+              <h3 className="mt-4 text-base font-bold text-white">
                 Ready to Draft Emergency Police Alert
               </h3>
-              <p className="mt-1.5 max-w-md text-sm text-[#6D4C41]">
+              <p className="mt-1.5 max-w-md text-sm text-zinc-400">
                 Upload the child’s photograph and enter any details gathered. AI will prepare a formal police application letter, alert paragraph, and a direct WhatsApp link to <strong>112</strong>.
               </p>
             </div>
@@ -385,22 +385,22 @@ export function LostChildAlert({
                   <span className="rounded-lg bg-red-100 px-2.5 py-1 font-bold text-red-900">
                     {result.urgency_level}
                   </span>
-                  <span className="font-mono font-bold text-[#4E342E]">
+                  <span className="font-mono font-bold text-zinc-200">
                     {result.approximate_age_range}
                   </span>
                 </div>
-                <p className="text-[#2B1D19]">
+                <p className="text-white">
                   <strong>Observed Appearance:</strong> {result.observed_appearance}
                 </p>
-                <p className="text-[#2B1D19]">
+                <p className="text-white">
                   <strong>Gathered Information:</strong> {result.gathered_information_summary}
                 </p>
               </div>
 
               {/* 112 Police Official Number Card */}
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-3.5 py-2.5">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-800">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-300">
                     India Emergency Police Helpline
                   </p>
                   <p className="font-mono text-sm font-bold text-emerald-950">
@@ -415,9 +415,9 @@ export function LostChildAlert({
                       setCopiedNumber(true);
                       setTimeout(() => setCopiedNumber(false), 1800);
                     }}
-                    className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-[#3E2723]"
+                    className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-zinc-100"
                   >
-                    {copiedNumber ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedNumber ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedNumber ? 'Copied' : 'Copy 112'}
                   </button>
                   <button
@@ -434,7 +434,7 @@ export function LostChildAlert({
               {/* Paragraph Alert */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#4E342E]">
+                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                     WhatsApp Alert Paragraph
                   </label>
                   <button
@@ -444,9 +444,9 @@ export function LostChildAlert({
                       setCopiedParagraph(true);
                       setTimeout(() => setCopiedParagraph(false), 1800);
                     }}
-                    className="clay-btn inline-flex min-h-[34px] cursor-pointer items-center gap-1 px-2.5 py-1 text-xs font-bold text-[#3E2723]"
+                    className="clay-btn inline-flex min-h-[34px] cursor-pointer items-center gap-1 px-2.5 py-1 text-xs font-bold text-zinc-100"
                   >
-                    {copiedParagraph ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedParagraph ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedParagraph ? 'Copied' : 'Copy'}
                   </button>
                 </div>
@@ -454,14 +454,14 @@ export function LostChildAlert({
                   rows={5}
                   value={editableParagraph}
                   onChange={(e) => setEditableParagraph(e.target.value)}
-                  className="neu-inset w-full p-3.5 text-sm leading-relaxed text-[#2B1D19] outline-none"
+                  className="neu-inset w-full p-3.5 text-sm leading-relaxed text-white outline-none"
                 />
               </div>
 
               {/* Formal Police Application Letter */}
               <div>
                 <div className="mb-1.5 flex items-center justify-between">
-                  <label className="text-xs font-bold uppercase tracking-wider text-[#4E342E]">
+                  <label className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                     Formal Police Application Letter
                   </label>
                   <button
@@ -471,9 +471,9 @@ export function LostChildAlert({
                       setCopiedLetter(true);
                       setTimeout(() => setCopiedLetter(false), 1800);
                     }}
-                    className="clay-btn inline-flex min-h-[34px] cursor-pointer items-center gap-1 px-2.5 py-1 text-xs font-bold text-[#3E2723]"
+                    className="clay-btn inline-flex min-h-[34px] cursor-pointer items-center gap-1 px-2.5 py-1 text-xs font-bold text-zinc-100"
                   >
-                    {copiedLetter ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedLetter ? <Check className="h-3.5 w-3.5 text-emerald-300" /> : <Copy className="h-3.5 w-3.5" />}
                     {copiedLetter ? 'Copied' : 'Copy'}
                   </button>
                 </div>
@@ -481,12 +481,12 @@ export function LostChildAlert({
                   rows={7}
                   value={editableLetter}
                   onChange={(e) => setEditableLetter(e.target.value)}
-                  className="neu-inset w-full p-3.5 text-sm leading-relaxed text-[#2B1D19] outline-none"
+                  className="neu-inset w-full p-3.5 text-sm leading-relaxed text-white outline-none"
                 />
               </div>
 
-              <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-950">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+              <div className="flex items-start gap-2 rounded-xl border border-white/15 bg-white/5 p-3 text-[11px] text-amber-950">
+                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-zinc-200" />
                 <span>
                   If 112 WhatsApp is unavailable in your state, tap <strong>Call 112</strong>, <strong>1098 Childline</strong>, or <strong>Share Photo + Alert</strong> to send directly to your nearest police station.
                 </span>
@@ -505,7 +505,7 @@ export function LostChildAlert({
                   <button
                     type="button"
                     onClick={handleShareAll}
-                    className="clay-btn inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[#3E2723]"
+                    className="clay-btn inline-flex min-h-[48px] cursor-pointer items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-zinc-100"
                   >
                     <Share2 className="h-4 w-4" />
                     Share Photo + Alert

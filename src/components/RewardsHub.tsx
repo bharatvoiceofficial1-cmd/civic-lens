@@ -61,14 +61,14 @@ export function RewardsHub({
       {/* Google Account Status Card */}
       <div className="clay-card flex flex-wrap items-center justify-between gap-3 p-4">
         <div className="flex items-center gap-3">
-          <div className="neu-inset flex h-10 w-10 items-center justify-center text-[#5D3A2E]">
-            <User className="h-5 w-5" />
+          <div className="neu-inset flex h-10 w-10 items-center justify-center text-white">
+            <User className="h-4 w-4" />
           </div>
           <div>
-            <p className="text-sm font-bold text-[#2B1D19]">
+            <p className="text-sm font-bold text-white">
               {authSession ? `Signed in as ${authSession.user.name}` : 'Guest Phone Session'}
             </p>
-            <p className="text-xs text-[#6D4C41]">
+            <p className="text-xs text-zinc-400">
               {authSession
                 ? authSession.user.email
                 : 'Log in or sign up to sync your identity & certificate name'}
@@ -88,15 +88,15 @@ export function RewardsHub({
       <div className="grid grid-cols-1 gap-4 md:grid-cols-12">
         <div className="clay-card p-6 md:col-span-5">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+            <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
               Current Civic Rank
             </span>
-            <Award className="h-5 w-5 text-[#5D3A2E]" />
+            <Award className="h-4 w-4 text-white" />
           </div>
-          <h2 className="mt-3 font-display text-2xl font-bold text-[#2B1D19]">
+          <h2 className="mt-3 font-display text-2xl font-bold text-white">
             {tierInfo.tier}
           </h2>
-          <p className="mt-1 text-xs text-[#6D4C41]">
+          <p className="mt-1 text-xs text-zinc-400">
             {tierInfo.nextTierLabel
               ? `${tierInfo.reportsNeededForNext} more report(s) to unlock ${tierInfo.nextTierLabel}`
               : 'Maximum rank achieved: Unlimited daily credits unlocked.'}
@@ -104,42 +104,42 @@ export function RewardsHub({
         </div>
 
         <div className="clay-card p-5 md:col-span-3">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#6D4C41]">
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
             Daily Credits Left
           </span>
           <div className="mt-3 flex items-center gap-2">
             {remainingCredits === null ? (
-              <span className="inline-flex items-center gap-1.5 font-display text-3xl font-bold text-emerald-700">
-                <InfinityIcon className="h-7 w-7" />
+              <span className="inline-flex items-center gap-1.5 font-display text-3xl font-bold text-emerald-300">
+                <InfinityIcon className="h-4 w-4" />
                 Unlimited
               </span>
             ) : (
-              <span className="font-display text-3xl font-bold text-[#5D3A2E]">
+              <span className="font-display text-3xl font-bold text-white">
                 {remainingCredits} / {tierInfo.dailyLimit}
               </span>
             )}
           </div>
-          <p className="mt-1 text-xs text-[#6D4C41]">Resets automatically each day</p>
+          <p className="mt-1 text-xs text-zinc-400">Resets automatically each day</p>
         </div>
 
         <div className="clay-card p-5 md:col-span-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#6D4C41]">
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
             Saved Reports
           </span>
-          <p className="mt-3 font-display text-3xl font-bold text-[#2B1D19]">
+          <p className="mt-3 font-display text-3xl font-bold text-white">
             {rewardState.totalReports}
           </p>
-          <p className="mt-1 text-xs text-[#6D4C41]">In phone session</p>
+          <p className="mt-1 text-xs text-zinc-400">In phone session</p>
         </div>
 
         <div className="clay-card p-5 md:col-span-2">
-          <span className="text-xs font-bold uppercase tracking-wider text-[#6D4C41]">
+          <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
             AI Scans
           </span>
-          <p className="mt-3 font-display text-3xl font-bold text-[#2B1D19]">
+          <p className="mt-3 font-display text-3xl font-bold text-white">
             {rewardState.totalScans}
           </p>
-          <p className="mt-1 text-xs text-[#6D4C41]">Completed</p>
+          <p className="mt-1 text-xs text-zinc-400">Completed</p>
         </div>
       </div>
 
@@ -148,8 +148,8 @@ export function RewardsHub({
         {/* Left: Profile & Rules */}
         <div className="space-y-6 lg:col-span-5">
           <section className="clay-card p-5 space-y-3">
-            <h3 className="text-base font-bold text-[#2B1D19]">Certificate Name</h3>
-            <p className="text-xs text-[#6D4C41]">
+            <h3 className="text-base font-bold text-white">Certificate Name</h3>
+            <p className="text-xs text-zinc-400">
               Saved in your phone session and printed on your Civic Sevak Certificate.
             </p>
             <div className="flex gap-2">
@@ -158,7 +158,7 @@ export function RewardsHub({
                 value={nameInput}
                 onChange={(e) => setNameInput(e.target.value)}
                 placeholder="Enter your full name"
-                className="neu-inset min-h-[42px] flex-1 px-3 py-2 text-sm text-[#2B1D19] outline-none"
+                className="neu-inset min-h-[42px] flex-1 px-3 py-2 text-sm text-white outline-none"
               />
               <button
                 type="button"
@@ -173,14 +173,14 @@ export function RewardsHub({
 
           <section className="clay-card p-5 space-y-3">
             <div className="flex items-center gap-2">
-              <Coins className="h-4 w-4 text-amber-700" />
-              <h3 className="text-base font-bold text-[#2B1D19]">Reward Tiers &amp; Credit Rules</h3>
+              <Coins className="h-4 w-4 text-zinc-200" />
+              <h3 className="text-base font-bold text-white">Reward Tiers &amp; Credit Rules</h3>
             </div>
-            <div className="neu-inset space-y-2.5 p-4 text-xs text-[#2B1D19]">
+            <div className="neu-inset space-y-2.5 p-4 text-xs text-white">
               <p>
                 <strong>Credit Usage:</strong> 1 Report = {REPORT_CREDIT_COST} credits (2 reports = 4 credits) · 1 AI Scan = {SCAN_CREDIT_COST} credit (2 scans = 2 credits)
               </p>
-              <div className="border-t border-stone-300/60 pt-2 space-y-1.5">
+              <div className="border-t border-white/10 pt-2 space-y-1.5">
                 <p>
                   <strong>Citizen (0 to 5 reports):</strong> 10 credits/day
                 </p>
@@ -198,12 +198,12 @@ export function RewardsHub({
         {/* Right: Certificate Preview */}
         <div className="lg:col-span-7">
           <section className="clay-card p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-300/60 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-4">
               <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
+                <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
                   Civic Recognition
                 </span>
-                <h3 className="text-xl font-bold text-[#2B1D19]">
+                <h3 className="text-xl font-bold text-white">
                   Official Sevak Certificate
                 </h3>
               </div>
@@ -228,18 +228,18 @@ export function RewardsHub({
                     className="w-full rounded-xl"
                   />
                 </div>
-                <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-300">
                   <ShieldCheck className="h-4 w-4" />
                   Unlocked! Thank you for your verified civic contributions.
                 </p>
               </div>
             ) : (
               <div className="neu-inset mt-5 flex flex-col items-center justify-center p-10 text-center">
-                <Award className="h-8 w-8 text-[#6D4C41]" />
-                <h4 className="mt-3 text-base font-bold text-[#2B1D19]">
+                <Award className="h-6 w-6 text-zinc-400" />
+                <h4 className="mt-3 text-base font-bold text-white">
                   Certificate Locked ({rewardState.totalReports} / 6 Reports)
                 </h4>
-                <p className="mt-1 max-w-md text-xs text-[#6D4C41]">
+                <p className="mt-1 max-w-md text-xs text-zinc-400">
                   Submit more than 5 reports to unlock your generated <strong>Junior Civic Sevak</strong> certificate and 50 daily credits, or more than 10 reports for <strong>Senior Civic Sevak</strong> and Unlimited credits.
                 </p>
               </div>

@@ -86,14 +86,14 @@ export function LocationSetupModal({
       <div className="clay-card w-full max-w-md p-6">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="neu-inset flex h-11 w-11 items-center justify-center text-[#5D3A2E]">
-              <MapPin className="h-5 w-5" />
+            <div className="neu-inset flex h-11 w-11 items-center justify-center text-white">
+              <MapPin className="h-4 w-4" />
             </div>
             <div>
-              <h2 id="location-modal-title" className="text-lg font-bold text-[#2B1D19]">
+              <h2 id="location-modal-title" className="text-lg font-bold text-white">
                 {isFirstTime ? 'Set Your Location' : 'Update Saved Location'}
               </h2>
-              <p className="text-xs text-[#6D4C41]">
+              <p className="text-xs text-zinc-400">
                 Saved once and used across Civic Reporting &amp; Medicine Finder
               </p>
             </div>
@@ -102,10 +102,10 @@ export function LocationSetupModal({
             <button
               type="button"
               onClick={onClose}
-              className="clay-btn flex h-10 w-10 cursor-pointer items-center justify-center text-[#6D4C41]"
+              className="clay-btn flex h-10 w-10 cursor-pointer items-center justify-center text-zinc-400"
               aria-label="Close"
             >
-              <X className="h-5 w-5" />
+              <X className="h-4 w-4" />
             </button>
           )}
         </div>
@@ -138,7 +138,7 @@ export function LocationSetupModal({
           )}
 
           <div className="neu-inset space-y-2.5 p-3.5">
-            <p className="text-xs font-bold text-[#4E342E]">
+            <p className="text-xs font-bold text-zinc-200">
               Or enter coordinates manually:
             </p>
             <div className="grid grid-cols-2 gap-2">
@@ -147,21 +147,21 @@ export function LocationSetupModal({
                 value={latInput}
                 onChange={(e) => setLatInput(e.target.value)}
                 placeholder="Latitude (e.g. 23.0225)"
-                className="min-h-[40px] rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#2B1D19]"
+                className="min-h-[40px] rounded-xl border border-white/10 bg-white px-2.5 py-1.5 font-mono text-xs text-white"
               />
               <input
                 type="text"
                 value={lngInput}
                 onChange={(e) => setLngInput(e.target.value)}
                 placeholder="Longitude (e.g. 72.5714)"
-                className="min-h-[40px] rounded-xl border border-stone-300 bg-white px-2.5 py-1.5 font-mono text-xs text-[#2B1D19]"
+                className="min-h-[40px] rounded-xl border border-white/10 bg-white px-2.5 py-1.5 font-mono text-xs text-white"
               />
             </div>
             <button
               type="button"
               onClick={handleManualSave}
               disabled={loading}
-              className="clay-btn min-h-[40px] w-full cursor-pointer px-3 py-1.5 text-xs font-bold text-[#3E2723]"
+              className="clay-btn min-h-[40px] w-full cursor-pointer px-3 py-1.5 text-xs font-bold text-zinc-100"
             >
               Save Manual Coordinates
             </button>

@@ -11,36 +11,37 @@ export function CivicLensLogo({ className = 'h-7 w-7' }: CivicLensLogoProps) {
       className={className}
       aria-hidden="true"
     >
-      {/* Outer tactile chocolate shield/lens frame */}
-      <rect x="4" y="4" width="56" height="56" rx="16" fill="#3E2723" />
+      {/* Pure obsidian frame with hairline silver border */}
+      <rect x="4" y="4" width="56" height="56" rx="16" fill="#09090B" />
       <rect
-        x="6"
-        y="6"
-        width="52"
-        height="52"
-        rx="14"
-        stroke="#FCD34D"
-        strokeOpacity="0.22"
+        x="4.75"
+        y="4.75"
+        width="54.5"
+        height="54.5"
+        rx="15.25"
+        stroke="#FFFFFF"
+        strokeOpacity="0.18"
         strokeWidth="1.5"
       />
 
-      {/* Aperture / Precision Lens Ring */}
+      {/* Precision Aperture Ring */}
       <circle
         cx="32"
         cy="31"
-        r="16"
-        stroke="#F59E0B"
-        strokeWidth="3.2"
+        r="16.5"
+        stroke="#FFFFFF"
+        strokeOpacity="0.32"
+        strokeWidth="2.2"
         strokeLinecap="round"
-        strokeDasharray="76 18"
+        strokeDasharray="78 20"
       />
 
-      {/* Civic Pin + Inner Iris */}
+      {/* Minimal White Civic Pin */}
       <path
-        d="M32 19C26.477 19 22 23.477 22 29C22 35.6 32 45 32 45C32 45 42 35.6 42 29C42 23.477 37.523 19 32 19Z"
+        d="M32 18.5C26.201 18.5 21.5 23.201 21.5 29C21.5 36.1 32 45.5 32 45.5C32 45.5 42.5 36.1 42.5 29C42.5 23.201 37.799 18.5 32 18.5Z"
         fill="#FFFFFF"
       />
-      <circle cx="32" cy="28.5" r="4.2" fill="#5D3A2E" />
+      <circle cx="32" cy="28.5" r="4" fill="#09090B" />
     </svg>
   );
 }
