@@ -17,10 +17,33 @@
     color: #2b1d19;
     font-size: 15px;
     line-height: 1.5;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button, a, select, input, textarea {
+    touch-action: manipulation;
+  }
+  button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid #5d3a2e;
+    outline-offset: 2px;
   }
   h1, h2, h3, .font-display {
     font-family: var(--font-display);
   }
+}
+
+@keyframes panelEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.panel-enter {
+  animation: panelEnter 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .safe-bottom-nav {
@@ -173,6 +196,17 @@
 
 .clay-btn-dark:active {
   transform: translateY(1px);
+}
+
+.clay-nav-active {
+  background-color: #5d3a2e;
+  color: #ffffff;
+  border-radius: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    4px 4px 10px rgba(62, 39, 35, 0.25),
+    -3px -3px 8px rgba(255, 255, 255, 0.85),
+    inset 1px 1px 3px rgba(255, 255, 255, 0.22);
 }
 
 @media (prefers-reduced-motion: reduce) {

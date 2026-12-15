@@ -7,7 +7,6 @@ import {
   ScanBarcode,
   ShieldAlert,
   ShoppingBag,
-  Sparkles,
   Tag,
   Trash2,
 } from 'lucide-react';
@@ -311,7 +310,7 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" />
+                <ScanBarcode className="h-4 w-4" />
                 Scan Product &amp; Check Price
               </>
             )}

@@ -15,10 +15,10 @@ import {
   MapPin,
   Navigation,
   RefreshCw,
+  ScanSearch,
   Send,
   Share2,
   ShieldAlert,
-  Sparkles,
   Trash2,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -792,8 +792,8 @@ export function MobileReporter({
                 </>
               ) : (
                 <>
-                  <Sparkles className="h-4 w-4" />
-                  Analyze with AI
+                  <ScanSearch className="h-4 w-4" />
+                  Analyze Issue Photo
                 </>
               )}
             </button>

@@ -9,7 +9,7 @@ import {
   Phone,
   Pill,
   ShieldAlert,
-  Sparkles,
+  Stethoscope,
   Trash2,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -313,7 +313,7 @@ export function MedicineScanner({
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" />
+                <Stethoscope className="h-4 w-4" />
                 Scan Medicine &amp; Find Shops
               </>
             )}

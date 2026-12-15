@@ -10,7 +10,6 @@ import {
   Send,
   Share2,
   ShieldAlert,
-  Sparkles,
   Trash2,
   UserCheck,
 } from 'lucide-react';
@@ -323,7 +322,7 @@ export function LostChildAlert({
               </>
             ) : (
               <>
-                <Sparkles className="h-4 w-4" />
+                <ShieldAlert className="h-4 w-4" />
                 Scan Photo &amp; Draft 112 Alert
               </>
             )}

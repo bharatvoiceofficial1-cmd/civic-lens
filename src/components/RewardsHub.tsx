@@ -1,4 +1,4 @@
-import { Award, Check, Coins, Download, Infinity as InfinityIcon, ShieldCheck, Sparkles, User } from 'lucide-react';
+import { Award, Check, Coins, Download, Infinity as InfinityIcon, ShieldCheck, User } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { AuthSession } from '../services/authService';
 import {
@@ -235,7 +235,7 @@ export function RewardsHub({
               </div>
             ) : (
               <div className="neu-inset mt-5 flex flex-col items-center justify-center p-10 text-center">
-                <Sparkles className="h-8 w-8 text-[#6D4C41]" />
+                <Award className="h-8 w-8 text-[#6D4C41]" />
                 <h4 className="mt-3 text-base font-bold text-[#2B1D19]">
                   Certificate Locked ({rewardState.totalReports} / 6 Reports)
                 </h4>

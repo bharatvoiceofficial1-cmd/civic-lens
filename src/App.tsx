@@ -149,78 +149,30 @@ export function App() {
 
           <div className="flex items-center gap-2">
             <div className="neu-inset hidden p-1 lg:flex lg:gap-1">
-              <button
-                type="button"
-                onClick={() => setActiveTab('mobile')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  activeTab === 'mobile'
-                    ? 'clay-btn text-[#3E2723]'
-                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
-                }`}
-              >
-                <Smartphone className="h-3.5 w-3.5" />
-                Report
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('medicine')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  activeTab === 'medicine'
-                    ? 'clay-btn text-[#3E2723]'
-                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
-                }`}
-              >
-                <Pill className="h-3.5 w-3.5" />
-                Medicine
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('barcode')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  activeTab === 'barcode'
-                    ? 'clay-btn text-[#3E2723]'
-                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
-                }`}
-              >
-                <ScanBarcode className="h-3.5 w-3.5" />
-                Barcode
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('child')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  activeTab === 'child'
-                    ? 'clay-btn text-[#3E2723]'
-                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
-                }`}
-              >
-                <UserCheck className="h-3.5 w-3.5" />
-                112 Alert
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('desktop')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  activeTab === 'desktop'
-                    ? 'clay-btn text-[#3E2723]'
-                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
-                }`}
-              >
-                <LayoutDashboard className="h-3.5 w-3.5" />
-                Ledger ({reports.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('rewards')}
-                className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
-                  activeTab === 'rewards'
-                    ? 'clay-btn text-[#3E2723]'
-                    : 'text-[#6D4C41] hover:text-[#2B1D19]'
-                }`}
-              >
-                <Award className="h-3.5 w-3.5" />
-                Rewards
-              </button>
+              {(
+                [
+                  { id: 'mobile', label: 'Report', icon: Smartphone },
+                  { id: 'medicine', label: 'Medicine', icon: Pill },
+                  { id: 'barcode', label: 'Barcode', icon: ScanBarcode },
+                  { id: 'child', label: '112 Alert', icon: UserCheck },
+                  { id: 'desktop', label: `Ledger (${reports.length})`, icon: LayoutDashboard },
+                  { id: 'rewards', label: 'Rewards', icon: Award },
+                ] as const
+              ).map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={`inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
+                    activeTab === id
+                      ? 'clay-nav-active'
+                      : 'text-[#6D4C41] hover:bg-white/60 hover:text-[#2B1D19]'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" />
+                  {label}
+                </button>
+              ))}
             </div>
 
             <button
@@ -321,6 +273,7 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6">
+        <div key={activeTab} className="panel-enter">
         {activeTab === 'mobile' ? (
           <MobileReporter
             savedLocation={savedLocation}
@@ -356,6 +309,7 @@ export function App() {
             onRefresh={loadBackendState}
           />
         )}
+        </div>
       </main>
 
       {/* Mobile Bottom Navigation */}
@@ -364,78 +318,30 @@ export function App() {
         className="safe-bottom-nav fixed right-0 bottom-0 left-0 z-30 border-t border-[#E5DDD4] bg-[#F6F1EC]/95 px-1.5 pt-2 backdrop-blur-md lg:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-6 gap-1">
-          <button
-            type="button"
-            onClick={() => setActiveTab('mobile')}
-            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
-              activeTab === 'mobile'
-                ? 'clay-btn text-[#4E342E]'
-                : 'text-[#6D4C41] hover:text-[#2B1D19]'
-            }`}
-          >
-            <Smartphone className="h-4 w-4" />
-            Report
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('medicine')}
-            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
-              activeTab === 'medicine'
-                ? 'clay-btn text-[#4E342E]'
-                : 'text-[#6D4C41] hover:text-[#2B1D19]'
-            }`}
-          >
-            <Pill className="h-4 w-4" />
-            Meds
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('barcode')}
-            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
-              activeTab === 'barcode'
-                ? 'clay-btn text-[#4E342E]'
-                : 'text-[#6D4C41] hover:text-[#2B1D19]'
-            }`}
-          >
-            <ScanBarcode className="h-4 w-4" />
-            Barcode
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('child')}
-            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
-              activeTab === 'child'
-                ? 'clay-btn text-[#4E342E]'
-                : 'text-[#6D4C41] hover:text-[#2B1D19]'
-            }`}
-          >
-            <UserCheck className="h-4 w-4" />
-            112
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('desktop')}
-            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
-              activeTab === 'desktop'
-                ? 'clay-btn text-[#4E342E]'
-                : 'text-[#6D4C41] hover:text-[#2B1D19]'
-            }`}
-          >
-            <LayoutDashboard className="h-4 w-4" />
-            Ledger
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('rewards')}
-            className={`flex min-h-[50px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
-              activeTab === 'rewards'
-                ? 'clay-btn text-[#4E342E]'
-                : 'text-[#6D4C41] hover:text-[#2B1D19]'
-            }`}
-          >
-            <Award className="h-4 w-4" />
-            Rewards
-          </button>
+          {(
+            [
+              { id: 'mobile', label: 'Report', icon: Smartphone },
+              { id: 'medicine', label: 'Meds', icon: Pill },
+              { id: 'barcode', label: 'Barcode', icon: ScanBarcode },
+              { id: 'child', label: '112', icon: UserCheck },
+              { id: 'desktop', label: 'Ledger', icon: LayoutDashboard },
+              { id: 'rewards', label: 'Rewards', icon: Award },
+            ] as const
+          ).map(({ id, label, icon: Icon }) => (
+            <button
+              key={id}
+              type="button"
+              onClick={() => setActiveTab(id)}
+              className={`flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition-all ${
+                activeTab === id
+                  ? 'clay-nav-active'
+                  : 'text-[#6D4C41] hover:text-[#2B1D19]'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {label}
+            </button>
+          ))}
         </div>
       </nav>
 
