@@ -167,7 +167,7 @@ export function App() {
       {showLanding && <LandingSplash onFinish={() => setShowLanding(false)} />}
 
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#060913]/90 backdrop-blur-md">
+      <header className="safe-top-header sticky top-0 z-30 border-b border-white/[0.08] bg-[#060913]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <button
             type="button"

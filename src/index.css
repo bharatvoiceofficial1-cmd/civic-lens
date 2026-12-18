@@ -41,6 +41,10 @@
   }
 }
 
+.safe-top-header {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
 .safe-bottom-nav {
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
