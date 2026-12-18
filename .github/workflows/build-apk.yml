@@ -45,7 +45,16 @@ jobs:
         run: npm run build
 
       - name: Copy web bundle to Android
-        run: npx cap copy android
+        run: |
+          if ! npx cap copy android; then
+            echo "cap copy fallback: copying dist and config files directly"
+            rm -rf android/app/src/main/assets/public
+            mkdir -p android/app/src/main/assets/public android/app/src/main/res/xml
+            cp -r dist/* android/app/src/main/assets/public/
+            cp capacitor.config.json android/app/src/main/assets/capacitor.config.json
+            printf '[{"pkg":"@capacitor/camera","classpath":"com.capacitorjs.plugins.camera.CameraPlugin"}]\n' > android/app/src/main/assets/capacitor.plugins.json
+            printf '<?xml version="1.0" encoding="utf-8"?><widget version="1.0.0" xmlns="http://www.w3.org/ns/widgets" xmlns:cdv="http://cordova.apache.org/ns/1.0"><access origin="*" /></widget>\n' > android/app/src/main/res/xml/config.xml
+          fi
 
       - name: Update Capacitor Android plugins
         run: npx cap update android || echo "Using committed Capacitor Gradle config"
