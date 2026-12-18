@@ -277,7 +277,7 @@ export default {
 
       if (request.method === 'GET' && path === '/download/apk') {
         const upstreamUrl =
-          'https://github.com/bharatvoiceofficial1-cmd/civic-lens/raw/main/CivicLens-AI-debug.apk';
+          'https://github.com/bharatvoiceofficial1-cmd/civic-lens/releases/download/latest-apk/CivicLens-AI-debug.apk';
         const apkRes = await fetch(upstreamUrl, {
           redirect: 'follow',
           cf: { cacheTtl: 0, cacheEverything: false },
