@@ -44,8 +44,11 @@ jobs:
       - name: Build web bundle
         run: npm run build
 
-      - name: Sync Capacitor Android
-        run: npx cap sync android
+      - name: Copy web bundle to Android
+        run: npx cap copy android
+
+      - name: Update Capacitor Android plugins
+        run: npx cap update android || echo "Using committed Capacitor Gradle config"
 
       - name: Grant execute permission for gradlew
         run: chmod +x android/gradlew
