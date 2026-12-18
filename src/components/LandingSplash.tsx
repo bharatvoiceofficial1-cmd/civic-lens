@@ -15,7 +15,7 @@ export function LandingSplash({ onFinish }: LandingSplashProps) {
 
   return (
     <div
-      className="splash-exit fixed inset-0 z-50 flex flex-col items-center justify-between bg-black px-6 py-14 text-center"
+      className="splash-exit fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#060913] px-6 py-14 text-center"
       role="region"
       aria-label="Welcome to CivicLens"
     >

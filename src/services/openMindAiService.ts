@@ -53,8 +53,7 @@ export function getApiBaseUrl(): string {
     // Ignore storage errors
   }
   const envUrl = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
-  if (envUrl) return envUrl;
-  return import.meta.env.DEV ? '' : DEFAULT_CLOUD_API_URL;
+  return envUrl || DEFAULT_CLOUD_API_URL;
 }
 
 export function setApiBaseUrl(url: string): void {
