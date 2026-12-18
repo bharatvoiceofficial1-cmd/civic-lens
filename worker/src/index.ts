@@ -280,6 +280,7 @@ export default {
           'https://github.com/bharatvoiceofficial1-cmd/civic-lens/releases/download/latest-apk/CivicLens-AI-debug.apk';
         const apkRes = await fetch(upstreamUrl, {
           redirect: 'follow',
+          headers: { 'User-Agent': 'CivicLens-API/1.0' },
           cf: { cacheTtl: 0, cacheEverything: false },
         });
         if (!apkRes.ok || !apkRes.body) {
