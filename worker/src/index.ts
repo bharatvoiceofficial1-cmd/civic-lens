@@ -139,8 +139,10 @@ Return ONLY valid JSON matching this exact schema:
 function corsHeaders() {
   return {
     'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-CivicLens-Device-Id',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers':
+      'Content-Type, Authorization, X-CivicLens-Device-Id, X-CivicLens-Client',
+    'Access-Control-Max-Age': '86400',
   };
 }
 
@@ -266,6 +268,8 @@ export default {
       if (request.method === 'GET' && path === '/api/health') {
         return json({
           ok: true,
+          service: 'civiclens-api',
+          clients: ['android', 'web'],
           aiConfigured: Boolean(env.GEMINI_API_KEY?.trim()),
           timestamp: new Date().toISOString(),
         });
@@ -1283,6 +1287,28 @@ export default {
           .all();
 
         return json({ id, status: body.status, updated_at: nowIso, history: hist.results || [] });
+      }
+
+      if (request.method === 'DELETE' && path.startsWith('/api/complaints/')) {
+        const id = decodeURIComponent(path.slice('/api/complaints/'.length));
+        if (!id || id.includes('/')) {
+          return json({ error: 'Invalid complaint ID.' }, 400);
+        }
+        const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
+        const existing = await env.DB.prepare(`SELECT id, owner_id FROM complaints WHERE id = ?`)
+          .bind(id)
+          .first<{ id: string; owner_id: string | null }>();
+        if (!existing) {
+          return json({ error: 'Complaint not found.' }, 404);
+        }
+        if (!existing.owner_id || !allowedOwnerIds.includes(String(existing.owner_id))) {
+          return json({ error: 'Not authorized to delete this complaint.' }, 403);
+        }
+        await env.DB.prepare(`DELETE FROM complaint_status_history WHERE complaint_id = ?`)
+          .bind(id)
+          .run();
+        await env.DB.prepare(`DELETE FROM complaints WHERE id = ?`).bind(id).run();
+        return json({ deleted: true, id });
       }
 
       return json({ error: 'Not found' }, 404);
