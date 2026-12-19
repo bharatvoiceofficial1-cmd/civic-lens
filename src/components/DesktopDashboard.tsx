@@ -226,7 +226,7 @@ export function DesktopDashboard({ reports, loading, onRefresh }: DesktopDashboa
                       </p>
                       <div className="mt-1 flex flex-wrap items-center gap-2 font-mono text-[11px] text-zinc-400">
                         <span>{report.id}</span>
-                        <span>· {report.source_type === 'ai-generated' ? 'AI' : 'Manual'}</span>
+                        <span>· {report.source_type === 'ai-generated' ? 'Smart Scan' : 'Manual'}</span>
                       </div>
                     </div>
                   </button>

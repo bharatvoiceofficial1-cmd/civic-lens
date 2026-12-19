@@ -13,14 +13,14 @@ export function CivicMotionGraphic({ className = '' }: { className?: string }) {
     >
       <defs>
         <radialGradient id="civicOrbGlow" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stopColor="#3b82f6" stopOpacity="0.34" />
-          <stop offset="65%" stopColor="#1d4ed8" stopOpacity="0.08" />
-          <stop offset="100%" stopColor="#060913" stopOpacity="0" />
+          <stop offset="0%" stopColor="#84b83b" stopOpacity="0.34" />
+          <stop offset="65%" stopColor="#6f9a2a" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#0e1a10" stopOpacity="0" />
         </radialGradient>
         <linearGradient id="waveStroke" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#60a5fa" stopOpacity="0.15" />
-          <stop offset="50%" stopColor="#93c5fd" stopOpacity="0.9" />
-          <stop offset="100%" stopColor="#60a5fa" stopOpacity="0.15" />
+          <stop offset="0%" stopColor="#84b83b" stopOpacity="0.18" />
+          <stop offset="50%" stopColor="#bef264" stopOpacity="0.92" />
+          <stop offset="100%" stopColor="#84b83b" stopOpacity="0.18" />
         </linearGradient>
       </defs>
 
@@ -33,13 +33,13 @@ export function CivicMotionGraphic({ className = '' }: { className?: string }) {
           cx="110"
           cy="110"
           r="84"
-          stroke="#60a5fa"
-          strokeOpacity="0.28"
+          stroke="#84b83b"
+          strokeOpacity="0.34"
           strokeWidth="1.4"
           strokeDasharray="18 12 6 12"
         />
-        <circle cx="110" cy="26" r="3.5" fill="#60a5fa" />
-        <circle cx="194" cy="110" r="2.5" fill="#93c5fd" fillOpacity="0.8" />
+        <circle cx="110" cy="26" r="3.5" fill="#a3e635" />
+        <circle cx="194" cy="110" r="2.5" fill="#bef264" fillOpacity="0.85" />
       </g>
 
       {/* Inner reverse-rotating precision ring */}
@@ -61,8 +61,8 @@ export function CivicMotionGraphic({ className = '' }: { className?: string }) {
         cx="110"
         cy="110"
         r="38"
-        stroke="#3b82f6"
-        strokeOpacity="0.55"
+        stroke="#84b83b"
+        strokeOpacity="0.6"
         strokeWidth="1.5"
         className="signal-pulse"
       />

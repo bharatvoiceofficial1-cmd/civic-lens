@@ -236,7 +236,7 @@ export function MobileReporter({
 
     if (!hasEnoughCredits(loadRewardSession(), SCAN_CREDIT_COST)) {
       setAnalysisError(
-        'Daily credit limit reached (1 credit per AI scan). You can still use Manual Entry or earn Junior/Senior Civic Sevak status for more credits.'
+        'Daily credit limit reached (1 credit per scan). You can still use Manual Entry or earn Junior/Senior Civic Sevak status for more credits.'
       );
       return;
     }
@@ -262,7 +262,7 @@ export function MobileReporter({
       setAnalysisError(
         err instanceof Error
           ? err.message
-          : 'AI analysis request failed. You can retry or enter issue details manually.'
+          : 'Analysis request failed. You can retry or enter issue details manually.'
       );
     } finally {
       setAnalyzing(false);
@@ -764,7 +764,7 @@ export function MobileReporter({
                   className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1 px-3 py-1 text-xs font-bold text-zinc-100"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
-                  Retry AI Analysis
+                  Retry Analysis
                 </button>
                 <button
                   type="button"
@@ -829,7 +829,7 @@ export function MobileReporter({
                     : 'bg-white/5 text-zinc-200'
                 }`}
               >
-                {analysis.source_type === 'ai-generated' ? 'AI-Generated' : 'Manually Entered'}
+                {analysis.source_type === 'ai-generated' ? 'Smart Analysis' : 'Manually Entered'}
               </span>
             )}
           </div>
@@ -843,7 +843,7 @@ export function MobileReporter({
                 No Assessment Yet
               </h3>
               <p className="mt-1.5 max-w-md text-sm text-zinc-400">
-                Upload a photo and detect your GPS location, then run <strong>Analyze with AI</strong> (via our secure backend) or choose <strong>Manual Entry</strong>.
+                Upload a photo and detect your GPS location, then run <strong>Analyze Issue Photo</strong> (via our secure backend) or choose <strong>Manual Entry</strong>.
               </p>
             </div>
           ) : !analysis.is_valid_civic_issue ? (

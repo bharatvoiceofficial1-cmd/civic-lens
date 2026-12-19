@@ -178,7 +178,7 @@ export function MedicineScanner({
         <section className="clay-card p-5">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-              MedScan AI · Step 1
+              MedScan · Step 1
             </span>
             <h2 className="text-lg font-bold text-white">Upload Medicine Photo</h2>
           </div>
@@ -235,7 +235,7 @@ export function MedicineScanner({
                 Scan a medicine strip, box, or bottle
               </p>
               <p className="mt-1 text-xs text-zinc-400">
-                AI will explain its usage, timing, generic alternatives, and locate nearby medical shops.
+                CivicLens will explain its usage, timing, generic alternatives, and locate nearby medical shops.
               </p>
               <button
                 type="button"
@@ -326,7 +326,7 @@ export function MedicineScanner({
         <section className="clay-card p-5 sm:p-6">
           <div className="border-b border-white/10 pb-4">
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-              MedScan AI · Details &amp; Timing
+              MedScan · Details &amp; Timing
             </span>
             <h2 className="text-xl font-bold text-white">Medicine Information</h2>
           </div>

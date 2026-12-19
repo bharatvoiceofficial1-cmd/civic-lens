@@ -170,7 +170,7 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
         <section className="clay-card p-5">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-              Barcode AI · Step 1
+              Barcode Scan · Step 1
             </span>
             <h2 className="text-lg font-bold text-white">
               Scan Product Barcode or Label
@@ -323,7 +323,7 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
         <section className="clay-card flex h-full flex-col p-5 sm:p-6">
           <div className="border-b border-white/10 pb-4">
             <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
-              Barcode AI · Product &amp; Offers
+              Barcode Scan · Product &amp; Offers
             </span>
             <h2 className="text-xl font-bold text-white">
               Product Brief, Price &amp; Precautions

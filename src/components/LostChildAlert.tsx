@@ -170,7 +170,7 @@ export function LostChildAlert({
         <section className="clay-card p-5">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-red-700">
-              SafeGuard AI · Emergency 112
+              SafeGuard 112 · Emergency Desk
             </span>
             <h2 className="text-lg font-bold text-white">Upload Lost Child Photo</h2>
           </div>
@@ -227,7 +227,7 @@ export function LostChildAlert({
                 Upload photo to alert Police (112)
               </p>
               <p className="mt-1 text-xs text-zinc-400">
-                AI inspects clothing, appearance, and combines it with whatever details the child shared.
+                CivicLens inspects clothing, appearance, and combines it with whatever details the child shared.
               </p>
               <button
                 type="button"
@@ -369,7 +369,7 @@ export function LostChildAlert({
                 Ready to Draft Emergency Police Alert
               </h3>
               <p className="mt-1.5 max-w-md text-sm text-zinc-400">
-                Upload the child’s photograph and enter any details gathered. AI will prepare a formal police application letter, alert paragraph, and a direct WhatsApp link to <strong>112</strong>.
+                Upload the child’s photograph and enter any details gathered. CivicLens will prepare a formal police application letter, alert paragraph, and a direct WhatsApp link to <strong>112</strong>.
               </p>
             </div>
           ) : !result.is_valid_photo ? (

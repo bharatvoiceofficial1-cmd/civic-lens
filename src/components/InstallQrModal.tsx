@@ -53,7 +53,7 @@ export function InstallQrModal({ isOpen, onClose }: InstallQrModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
       role="dialog"
       aria-modal="true"
-      aria-label="Share & Install CivicLens AI"
+      aria-label="Share & Install CivicLens"
     >
       <div className="clay-card w-full max-w-sm p-6">
         <div className="flex items-start justify-between gap-3">
@@ -83,7 +83,7 @@ export function InstallQrModal({ isOpen, onClose }: InstallQrModalProps) {
             {qrDataUrl ? (
               <img
                 src={qrDataUrl}
-                alt="QR code to download CivicLens AI Android APK"
+                alt="QR code to download CivicLens Android APK"
                 className="h-full w-full rounded-xl object-contain"
               />
             ) : (

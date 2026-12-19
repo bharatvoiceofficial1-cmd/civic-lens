@@ -10,10 +10,12 @@ import {
   LayoutGrid,
   Leaf,
   MapPin,
+  Moon,
   QrCode,
   ScanBarcode,
   Server,
   ShieldAlert,
+  Sun,
   User,
   Wifi,
   WifiOff,
@@ -49,10 +51,20 @@ import {
 import type { CivicLocation, CivicReport } from './types/civic';
 
 const SAVED_LOCATION_KEY = 'civiclens_saved_location_v1';
+const THEME_STORAGE_KEY = 'civiclens_theme_v1';
 
 const TOOL_TABS = new Set<AppSection>(['mobile', 'medicine', 'barcode', 'child']);
 
 export function App() {
+  const [theme, setTheme] = useState<'light' | 'dark'>(() => {
+    try {
+      const saved = localStorage.getItem(THEME_STORAGE_KEY);
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      // Ignore
+    }
+    return 'light';
+  });
   const [activeTab, setActiveTab] = useState<AppSection>('home');
   const [reports, setReports] = useState<CivicReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
@@ -160,14 +172,25 @@ export function App() {
 
   const remainingCredits = getRemainingCredits(rewardState);
 
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', theme === 'dark' ? '#0b110e' : '#f4f6f0');
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore
+    }
+  }, [theme]);
+
   const navRootTab: AppSection = TOOL_TABS.has(activeTab) ? 'services' : activeTab;
 
   return (
-    <div className="min-h-screen pb-28 text-slate-100 md:pb-12">
+    <div className="min-h-screen pb-28 text-[var(--cl-ink)] md:pb-12">
       {showLanding && <LandingSplash onFinish={() => setShowLanding(false)} />}
 
       {/* Header */}
-      <header className="safe-top-header sticky top-0 z-30 border-b border-white/[0.08] bg-[#060913]/90 backdrop-blur-md">
+      <header className="safe-top-header sticky top-0 z-30 border-b border-[var(--cl-line)] bg-[var(--cl-paper)]/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:px-6">
           <button
             type="button"
@@ -176,11 +199,11 @@ export function App() {
           >
             <CivicLensLogo className="h-9 w-9 shrink-0 sm:h-10 sm:w-10" />
             <div>
-              <h1 className="font-display text-base font-bold tracking-tight text-white sm:text-lg">
+              <h1 className="font-display text-base font-bold tracking-tight text-[var(--cl-ink)] sm:text-lg">
                 CivicLens
               </h1>
-              <p className="text-[11px] font-medium tracking-wide text-slate-400">
-                Smart City &bull; Smart Citizen
+              <p className="text-[11px] font-medium tracking-wide text-[var(--cl-ink-2)]">
+                Civic &amp; Health Accountability
               </p>
             </div>
           </button>
@@ -205,8 +228,8 @@ export function App() {
                 onClick={() => setActiveTab(id)}
                 className={`inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
                   navRootTab === id
-                    ? 'clay-nav-active text-blue-400'
-                    : 'text-slate-400 hover:bg-white/5 hover:text-white'
+                    ? 'clay-nav-active text-[var(--cl-leaf-strong)]'
+                    : 'text-[var(--cl-ink-2)] hover:bg-[var(--cl-card-2)] hover:text-[var(--cl-ink)]'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -215,14 +238,28 @@ export function App() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
+              className="clay-btn inline-flex h-9 w-9 cursor-pointer items-center justify-center text-[var(--cl-ink)]"
+              title={theme === 'light' ? 'Switch to dusk mode' : 'Switch to daylight mode'}
+              aria-label={theme === 'light' ? 'Switch to dusk mode' : 'Switch to daylight mode'}
+            >
+              {theme === 'light' ? (
+                <Moon className="h-4 w-4 text-[var(--cl-ink)]" />
+              ) : (
+                <Sun className="h-4 w-4 text-[#bef264]" />
+              )}
+            </button>
+
             <button
               type="button"
               onClick={() => setActiveTab('rewards')}
-              className="clay-btn inline-flex min-h-[38px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs font-semibold text-white"
+              className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs font-semibold text-[var(--cl-ink)]"
               title="Daily Credits Remaining"
             >
-              <Coins className="h-3.5 w-3.5 text-blue-400" />
+              <Coins className="h-3.5 w-3.5 text-[var(--cl-leaf-strong)]" />
               <span>{remainingCredits === null ? '∞' : `${remainingCredits} cr`}</span>
             </button>
 
@@ -232,14 +269,14 @@ export function App() {
                 setServerUrlDraft(getApiBaseUrl());
                 setShowServerModal(true);
               }}
-              className="clay-btn relative inline-flex h-9 w-9 cursor-pointer items-center justify-center text-white"
+              className="clay-btn relative inline-flex h-9 w-9 cursor-pointer items-center justify-center text-[var(--cl-ink)]"
               title={backendStatus.online ? 'Backend Online' : 'Backend Offline — Tap to configure'}
               aria-label="System notifications and server status"
             >
-              <Bell className="h-4 w-4 text-white" />
+              <Bell className="h-4 w-4 text-[var(--cl-ink)]" />
               <span
                 className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
-                  backendStatus.online ? 'bg-emerald-400' : 'bg-red-500'
+                  backendStatus.online ? 'bg-emerald-500' : 'bg-red-500'
                 }`}
               />
             </button>
@@ -254,7 +291,7 @@ export function App() {
             <button
               type="button"
               onClick={() => setActiveTab('home')}
-              className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-200"
+              className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-[var(--cl-ink)]"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back to Home</span>
@@ -262,9 +299,9 @@ export function App() {
             <button
               type="button"
               onClick={() => setShowLocationModal(true)}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-white/10 bg-[#0b1120] px-3 py-1.5 text-xs font-medium text-slate-300 hover:border-white/20"
+              className="clay-btn inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--cl-ink)]"
             >
-              <MapPin className="h-3 w-3 text-blue-400" />
+              <MapPin className="h-3 w-3 text-[var(--cl-leaf-strong)]" />
               <span className="max-w-[140px] truncate">
                 {savedLocation?.city || savedLocation?.ward || 'Set Location'}
               </span>
@@ -278,6 +315,7 @@ export function App() {
               reportsCount={reports.length}
               cityLabel={savedLocation ? `${savedLocation.ward}${savedLocation.city ? `, ${savedLocation.city}` : ''}` : undefined}
               onNavigate={setActiveTab}
+              onOpenLocationModal={() => setShowLocationModal(true)}
             />
           ) : activeTab === 'services' ? (
             <div className="mx-auto max-w-2xl space-y-4">
@@ -330,7 +368,7 @@ export function App() {
                   {
                     id: 'rewards' as AppSection,
                     title: 'Civic Sevak Rewards',
-                    desc: 'Earn Junior & Senior Civic Sevak certificates and daily AI credits.',
+                    desc: 'Earn Junior & Senior Civic Sevak certificates and daily scan credits.',
                     icon: Award,
                     tint: 'bg-sky-500/15 text-sky-400 border-sky-400/25',
                   },
@@ -502,10 +540,10 @@ export function App() {
         </div>
       </main>
 
-      {/* Mobile Bottom Navigation (Matches 5-item dark template bar) */}
+      {/* Mobile Bottom Navigation */}
       <nav
         aria-label="Mobile navigation"
-        className="safe-bottom-nav fixed right-0 bottom-0 left-0 z-30 border-t border-white/[0.08] bg-[#060913]/95 px-2 pt-1.5 backdrop-blur-md lg:hidden"
+        className="safe-bottom-nav fixed right-0 bottom-0 left-0 z-30 border-t border-[var(--cl-line)] bg-[var(--cl-paper)]/95 px-2 pt-1.5 backdrop-blur-md lg:hidden"
       >
         <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
           {(
@@ -524,13 +562,13 @@ export function App() {
                 type="button"
                 onClick={() => setActiveTab(id)}
                 className={`relative flex min-h-[52px] cursor-pointer flex-col items-center justify-center gap-1 rounded-xl text-[11px] font-semibold transition-all duration-200 ${
-                  isActive ? 'text-blue-400' : 'text-slate-400 hover:text-white'
+                  isActive ? 'text-[var(--cl-leaf-strong)]' : 'text-[var(--cl-ink-2)] hover:text-[var(--cl-ink)]'
                 }`}
               >
                 {isActive && (
-                  <span className="absolute top-0 h-[2px] w-7 rounded-full bg-blue-500 transition-all duration-300" />
+                  <span className="absolute top-0 h-[2px] w-7 rounded-full bg-[var(--cl-leaf)] transition-all duration-300" />
                 )}
-                <Icon className={`h-[18px] w-[18px] ${isActive ? 'text-blue-400' : 'text-slate-400'}`} />
+                <Icon className={`h-[18px] w-[18px] ${isActive ? 'text-[var(--cl-leaf-strong)]' : 'text-[var(--cl-ink-2)]'}`} />
                 <span>{label}</span>
               </button>
             );

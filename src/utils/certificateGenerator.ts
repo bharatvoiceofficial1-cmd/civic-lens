@@ -34,7 +34,7 @@ export function generateSevakCertificateDataUrl(params: {
   ctx.fillStyle = '#FCD34D';
   ctx.font = 'bold 20px sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('CIVICLENS AI · OFFICIAL RECOGNITION', 600, 112);
+  ctx.fillText('CIVICLENS · OFFICIAL RECOGNITION', 600, 112);
 
   // Certificate Title
   ctx.fillStyle = '#2B1D19';
@@ -72,7 +72,7 @@ export function generateSevakCertificateDataUrl(params: {
   ctx.fillStyle = '#4E342E';
   ctx.font = '22px sans-serif';
   ctx.fillText(
-    `Verified Contributions: ${totalReports} Civic Reports  ·  ${totalScans} AI Scans  ·  Reward: ${dailyAllowance}`,
+    `Verified Contributions: ${totalReports} Civic Reports  ·  ${totalScans} Smart Scans  ·  Reward: ${dailyAllowance}`,
     600,
     575
   );
@@ -96,7 +96,7 @@ export function generateSevakCertificateDataUrl(params: {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#3E2723';
   ctx.font = 'bold 20px sans-serif';
-  ctx.fillText('CivicLens AI Citizen Accountability Program', 600, 720);
+  ctx.fillText('CivicLens Citizen Accountability Program', 600, 720);
 
   return canvas.toDataURL('image/png');
 }

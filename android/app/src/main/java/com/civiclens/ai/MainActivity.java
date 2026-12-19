@@ -16,11 +16,11 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        int midnightBg = Color.parseColor("#060913");
+        int forestBg = Color.parseColor("#0e1a10");
         EdgeToEdge.enable(
             this,
-            SystemBarStyle.dark(midnightBg),
-            SystemBarStyle.dark(midnightBg)
+            SystemBarStyle.dark(forestBg),
+            SystemBarStyle.dark(forestBg)
         );
         super.onCreate(savedInstanceState);
 

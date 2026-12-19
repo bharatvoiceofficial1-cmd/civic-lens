@@ -134,7 +134,7 @@ export function RewardsHub({
 
         <div className="clay-card p-5 md:col-span-2">
           <span className="text-xs font-bold uppercase tracking-wider text-zinc-400">
-            AI Scans
+            Smart Scans
           </span>
           <p className="mt-3 font-display text-3xl font-bold text-white">
             {rewardState.totalScans}
@@ -178,7 +178,7 @@ export function RewardsHub({
             </div>
             <div className="neu-inset space-y-2.5 p-4 text-xs text-white">
               <p>
-                <strong>Credit Usage:</strong> 1 Report = {REPORT_CREDIT_COST} credits (2 reports = 4 credits) · 1 AI Scan = {SCAN_CREDIT_COST} credit (2 scans = 2 credits)
+                <strong>Credit Usage:</strong> 1 Report = {REPORT_CREDIT_COST} credits (2 reports = 4 credits) · 1 Smart Scan = {SCAN_CREDIT_COST} credit (2 scans = 2 credits)
               </p>
               <div className="border-t border-white/10 pt-2 space-y-1.5">
                 <p>

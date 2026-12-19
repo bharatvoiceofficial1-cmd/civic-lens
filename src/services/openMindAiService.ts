@@ -69,7 +69,7 @@ async function parseJsonStrict(res: Response): Promise<Record<string, unknown>> 
   const contentType = res.headers.get('content-type') || '';
   if (!contentType.includes('application/json')) {
     throw new Error(
-      'AI service is currently unavailable. Please check your internet connection and retry, or use Manual Entry below.'
+      'Analysis service is currently unavailable. Please check your internet connection and retry, or use Manual Entry below.'
     );
   }
   return (await res.json()) as Record<string, unknown>;
@@ -128,12 +128,12 @@ export async function analyzeCivicPhotoViaBackend(params: {
     throw new Error(
       typeof data.error === 'string'
         ? data.error
-        : `Backend AI analysis failed (HTTP ${res.status}).`
+        : `Backend analysis failed (HTTP ${res.status}).`
     );
   }
 
   if (typeof data.is_valid_civic_issue !== 'boolean') {
-    throw new Error('Unexpected response from AI backend. Please verify your Backend Server URL.');
+    throw new Error('Unexpected response from CivicLens backend. Please verify your Backend Server URL.');
   }
 
   return data as unknown as CivicAnalysisResult;
@@ -247,7 +247,7 @@ export async function analyzeMedicinePhotoViaBackend(params: {
   }
 
   if (typeof data.is_valid_medicine !== 'boolean') {
-    throw new Error('Unexpected response from MedScan AI.');
+    throw new Error('Unexpected response from MedScan service.');
   }
 
   return data as unknown as MedicineAnalysisResult;
@@ -296,7 +296,7 @@ export async function analyzeMissingChildViaBackend(params: {
   }
 
   if (typeof data.is_valid_photo !== 'boolean') {
-    throw new Error('Unexpected response from SafeGuard AI.');
+    throw new Error('Unexpected response from SafeGuard 112 service.');
   }
 
   return data as unknown as MissingChildAlertResult;
@@ -324,7 +324,7 @@ export async function analyzeProductBarcodeViaBackend(params: {
   }
 
   if (typeof data.is_valid_product !== 'boolean') {
-    throw new Error('Unexpected response from Product Scanner AI.');
+    throw new Error('Unexpected response from Product Scanner service.');
   }
 
   return data as unknown as ProductScanResult;

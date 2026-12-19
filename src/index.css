@@ -2,39 +2,69 @@
 
 @theme {
   --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
   --font-sans: "DM Sans", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+}
+
+:root {
+  --cl-paper: #f4f6f0;
+  --cl-card: #ffffff;
+  --cl-card-2: #eef2e6;
+  --cl-ink: #10150d;
+  --cl-ink-2: #4b5546;
+  --cl-leaf: #6f9a2a;
+  --cl-leaf-strong: #557a1c;
+  --cl-soft: #e7f2d6;
+  --cl-forest: #0e1a10;
+  --cl-line: rgba(16, 21, 13, 0.12);
+  --cl-shadow: 0 12px 32px rgba(16, 21, 13, 0.06), 0 2px 6px rgba(16, 21, 13, 0.04);
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --cl-paper: #0b110e;
+  --cl-card: #121a16;
+  --cl-card-2: #18231d;
+  --cl-ink: #edf1e6;
+  --cl-ink-2: #a5b09d;
+  --cl-leaf: #84b83b;
+  --cl-leaf-strong: #6f9a2a;
+  --cl-soft: rgba(132, 184, 59, 0.16);
+  --cl-forest: #060c08;
+  --cl-line: rgba(237, 241, 230, 0.12);
+  --cl-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+  color-scheme: dark;
 }
 
 @layer base {
   html {
     font-size: 16px;
     -webkit-text-size-adjust: 100%;
-    color-scheme: dark;
     scroll-behavior: smooth;
   }
   body {
     font-family: var(--font-sans);
-    background-color: #060913;
-    background-image:
-      radial-gradient(ellipse 80% 50% at 50% -15%, rgba(37, 99, 235, 0.14), transparent 70%),
-      radial-gradient(ellipse 60% 40% at 90% 95%, rgba(15, 23, 42, 0.8), transparent 70%);
-    background-attachment: fixed;
-    color: #f1f5f9;
+    background-color: var(--cl-paper);
+    color: var(--cl-ink);
     font-size: 15px;
     line-height: 1.5;
+    transition: background-color 240ms ease, color 240ms ease;
     -webkit-tap-highlight-color: transparent;
   }
   button, a, select, input, textarea {
     touch-action: manipulation;
   }
   button:focus-visible, a:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible {
-    outline: 2px solid #3b82f6;
+    outline: 2px solid var(--cl-leaf);
     outline-offset: 2px;
   }
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
-    color: #ffffff;
+    color: var(--cl-ink);
+  }
+  .font-serif-editorial {
+    font-family: var(--font-serif);
   }
   svg.lucide {
     stroke-width: 1.75;
@@ -251,37 +281,33 @@
   animation: splashExit 10s ease-in-out forwards;
 }
 
-/* Midnight Obsidian Glass Surfaces */
+/* CivicLens Canopy & Dusk Adaptive Surfaces */
 .clay-card {
-  background: linear-gradient(180deg, rgba(16, 23, 40, 0.88) 0%, rgba(10, 14, 26, 0.96) 100%);
-  color: #f1f5f9;
-  border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow:
-    0 18px 40px rgba(0, 0, 0, 0.65),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  background: var(--cl-card);
+  color: var(--cl-ink);
+  border-radius: 22px;
+  border: 1px solid var(--cl-line);
+  box-shadow: var(--cl-shadow);
 }
 
 .neu-inset {
-  background-color: #080c17;
-  color: #e2e8f0;
+  background-color: var(--cl-card-2);
+  color: var(--cl-ink);
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.75);
+  border: 1px solid var(--cl-line);
 }
 
 .clay-btn {
-  background-color: #111829;
-  color: #ffffff;
+  background-color: var(--cl-card);
+  color: var(--cl-ink);
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  border: 1px solid var(--cl-line);
+  box-shadow: 0 2px 8px rgba(16, 21, 13, 0.05);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease, border-color 180ms ease;
 }
 
 .clay-btn:hover {
-  background-color: #172036;
-  border-color: rgba(255, 255, 255, 0.2);
+  background-color: var(--cl-card-2);
 }
 
 .clay-btn:active {
@@ -289,16 +315,26 @@
 }
 
 .clay-btn-primary {
-  background-color: #2563eb;
+  background-color: var(--cl-forest);
   color: #ffffff;
-  border-radius: 14px;
-  border: 1px solid rgba(96, 165, 250, 0.45);
-  box-shadow: 0 8px 22px rgba(37, 99, 235, 0.32);
+  border-radius: 999px;
+  border: 1px solid rgba(111, 154, 42, 0.45);
+  box-shadow: 0 8px 22px rgba(14, 26, 16, 0.18);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease, box-shadow 180ms ease;
 }
 
+[data-theme="dark"] .clay-btn-primary {
+  background-color: #6f9a2a;
+  color: #09110a;
+  border-color: rgba(163, 217, 75, 0.45);
+}
+
 .clay-btn-primary:hover {
-  background-color: #1d4ed8;
+  background-color: #192d1c;
+}
+
+[data-theme="dark"] .clay-btn-primary:hover {
+  background-color: #84b83b;
 }
 
 .clay-btn-primary:active {
@@ -306,20 +342,20 @@
 }
 
 .clay-btn-primary svg.lucide {
-  color: #ffffff;
+  color: currentColor;
 }
 
 .clay-btn-whatsapp {
-  background-color: #059669;
+  background-color: #15803d;
   color: #ffffff;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 22px rgba(5, 150, 105, 0.25);
+  box-shadow: 0 8px 22px rgba(21, 128, 61, 0.24);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease;
 }
 
 .clay-btn-whatsapp:hover {
-  background-color: #10b981;
+  background-color: #16a34a;
 }
 
 .clay-btn-whatsapp:active {
@@ -327,16 +363,16 @@
 }
 
 .clay-btn-dark {
-  background-color: #111829;
+  background-color: var(--cl-forest);
   color: #ffffff;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+  border: 1px solid var(--cl-line);
+  box-shadow: 0 6px 18px rgba(14, 26, 16, 0.2);
   transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1), background-color 180ms ease;
 }
 
 .clay-btn-dark:hover {
-  background-color: #1a243b;
+  background-color: #192d1c;
 }
 
 .clay-btn-dark:active {
@@ -344,11 +380,50 @@
 }
 
 .clay-nav-active {
-  background-color: rgba(37, 99, 235, 0.16);
-  color: #60a5fa;
+  background-color: var(--cl-soft);
+  color: var(--cl-leaf-strong);
   border-radius: 14px;
-  border: 1px solid rgba(59, 130, 246, 0.35);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(111, 154, 42, 0.35);
+}
+
+/* Light-mode readability bridge for sub-modules */
+html:not([data-theme="dark"]) .clay-card .text-white,
+html:not([data-theme="dark"]) .neu-inset .text-white,
+html:not([data-theme="dark"]) .clay-btn .text-white {
+  color: var(--cl-ink);
+}
+
+html:not([data-theme="dark"]) .clay-card .clay-btn-primary,
+html:not([data-theme="dark"]) .clay-card .clay-btn-primary .text-white,
+html:not([data-theme="dark"]) .clay-card .clay-btn-whatsapp,
+html:not([data-theme="dark"]) .clay-card .clay-btn-whatsapp .text-white,
+html:not([data-theme="dark"]) .clay-card .clay-btn-dark,
+html:not([data-theme="dark"]) .clay-card .clay-btn-dark .text-white,
+html:not([data-theme="dark"]) .clay-card .cl-keep-white,
+html:not([data-theme="dark"]) .cl-keep-white {
+  color: #ffffff;
+}
+
+html:not([data-theme="dark"]) .clay-card .text-slate-100,
+html:not([data-theme="dark"]) .clay-card .text-slate-200 {
+  color: #1e291b;
+}
+
+html:not([data-theme="dark"]) .clay-card .text-slate-300,
+html:not([data-theme="dark"]) .clay-card .text-slate-400,
+html:not([data-theme="dark"]) .neu-inset .text-slate-300,
+html:not([data-theme="dark"]) .neu-inset .text-slate-400 {
+  color: var(--cl-ink-2);
+}
+
+html:not([data-theme="dark"]) .clay-card .bg-\[\#0b1120\],
+html:not([data-theme="dark"]) .clay-card .bg-\[\#111829\] {
+  background-color: var(--cl-card-2);
+}
+
+html:not([data-theme="dark"]) .clay-card .border-white\/10,
+html:not([data-theme="dark"]) .clay-card .border-white\/15 {
+  border-color: var(--cl-line);
 }
 
 @media (prefers-reduced-motion: reduce) {

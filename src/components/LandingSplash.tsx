@@ -15,7 +15,7 @@ export function LandingSplash({ onFinish }: LandingSplashProps) {
 
   return (
     <div
-      className="splash-exit fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#060913] px-6 py-14 text-center"
+      className="splash-exit fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#0e1a10] px-6 py-14 text-center"
       role="region"
       aria-label="Welcome to CivicLens"
     >
@@ -24,9 +24,9 @@ export function LandingSplash({ onFinish }: LandingSplashProps) {
       <div className="relative flex flex-col items-center">
         {/* Telegram-style concentric pulse rings + spring emblem entrance */}
         <div className="relative flex items-center justify-center">
-          <div className="splash-ring-outer pointer-events-none absolute h-40 w-40 rounded-3xl border border-white/10" />
-          <div className="splash-ring-inner pointer-events-none absolute h-32 w-32 rounded-3xl border border-white/15" />
-          <div className="telegram-pop flex h-24 w-24 items-center justify-center rounded-3xl border border-white/15 bg-[#0B0B0D] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.95)]">
+          <div className="splash-ring-outer pointer-events-none absolute h-40 w-40 rounded-3xl border border-[#84b83b]/25" />
+          <div className="splash-ring-inner pointer-events-none absolute h-32 w-32 rounded-3xl border border-[#84b83b]/35" />
+          <div className="telegram-pop flex h-24 w-24 items-center justify-center rounded-3xl border border-[#84b83b]/30 bg-[#121a16] p-3.5 shadow-[0_24px_60px_rgba(0,0,0,0.65)]">
             <CivicLensLogo className="h-16 w-16" />
           </div>
         </div>
@@ -40,8 +40,8 @@ export function LandingSplash({ onFinish }: LandingSplashProps) {
       </div>
 
       {/* Subtle 10-second hairline progress indicator (no buttons) */}
-      <div className="w-40 overflow-hidden rounded-sm bg-white/10">
-        <div className="splash-progress h-[2px] bg-white" />
+      <div className="w-40 overflow-hidden rounded-sm bg-white/15">
+        <div className="splash-progress h-[2px] bg-[#84b83b]" />
       </div>
     </div>
   );
