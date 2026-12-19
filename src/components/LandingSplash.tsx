@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { CivicLensLogo } from './CivicLensLogo';
 
 interface LandingSplashProps {
@@ -6,16 +6,22 @@ interface LandingSplashProps {
 }
 
 export function LandingSplash({ onFinish }: LandingSplashProps) {
+  const onFinishRef = useRef(onFinish);
+
+  useEffect(() => {
+    onFinishRef.current = onFinish;
+  }, [onFinish]);
+
   useEffect(() => {
     const timer = window.setTimeout(() => {
-      onFinish();
+      onFinishRef.current();
     }, 10000);
     return () => window.clearTimeout(timer);
-  }, [onFinish]);
+  }, []);
 
   return (
     <div
-      className="splash-exit fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#0e1a10] px-6 py-14 text-center"
+      className="splash-exit pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#0e1a10] px-6 py-14 text-center"
       role="region"
       aria-label="Welcome to CivicLens"
     >

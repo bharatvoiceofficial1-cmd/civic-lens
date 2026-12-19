@@ -97,6 +97,10 @@ export function App() {
     return true;
   });
 
+  const handleFinishLanding = useCallback(() => {
+    setShowLanding(false);
+  }, []);
+
   const refreshRewards = useCallback(() => {
     setRewardState(loadRewardSession());
   }, []);
@@ -193,7 +197,7 @@ export function App() {
 
   return (
     <div className="min-h-screen pb-28 text-[var(--cl-ink)] md:pb-12">
-      {showLanding && <LandingSplash onFinish={() => setShowLanding(false)} />}
+      {showLanding && <LandingSplash onFinish={handleFinishLanding} />}
 
       {/* Header */}
       <header className="safe-top-header sticky top-0 z-30 border-b border-[var(--cl-line)] bg-[var(--cl-paper)]/90 backdrop-blur-md">
