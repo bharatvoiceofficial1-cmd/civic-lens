@@ -180,6 +180,44 @@
   animation: waveSlide 3s linear infinite;
 }
 
+/* Slow-falling canopy leaves */
+@keyframes leafFallSlow {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -18px, 0) rotate(0deg);
+  }
+  12% {
+    opacity: 0.9;
+  }
+  50% {
+    transform: translate3d(18px, 140px, 0) rotate(135deg);
+  }
+  88% {
+    opacity: 0.85;
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-14px, 310px, 0) rotate(280deg);
+  }
+}
+
+.leaf-fall {
+  animation: leafFallSlow var(--leaf-dur, 13s) linear var(--leaf-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+
+.canopy-img-night {
+  display: none;
+}
+
+[data-theme="dark"] .canopy-img-day {
+  display: none;
+}
+
+[data-theme="dark"] .canopy-img-night {
+  display: block;
+}
+
 /* 10-second Telegram-style entry motion */
 @keyframes telegramPop {
   0% {

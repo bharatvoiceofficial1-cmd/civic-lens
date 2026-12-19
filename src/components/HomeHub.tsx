@@ -9,7 +9,9 @@ import {
   ShieldPlus,
   Siren,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import canopyDay from '../assets/canopy-day.jpg';
+import canopyNight from '../assets/canopy-night.jpg';
 import { ScrollReveal } from './ScrollReveal';
 
 export type AppSection =
@@ -31,6 +33,16 @@ interface HomeHubProps {
 }
 
 const HERO_WORDS = ['Civic', 'Health', 'Safety', 'Citizen'];
+
+const FALLING_LEAVES = [
+  { left: '8%', dur: '13s', delay: '0s', size: 15 },
+  { left: '22%', dur: '16s', delay: '-4s', size: 13 },
+  { left: '38%', dur: '14s', delay: '-8s', size: 16 },
+  { left: '54%', dur: '17s', delay: '-2s', size: 14 },
+  { left: '69%', dur: '12.5s', delay: '-6s', size: 15 },
+  { left: '82%', dur: '15s', delay: '-10s', size: 13 },
+  { left: '92%', dur: '14.5s', delay: '-3s', size: 14 },
+];
 
 interface CoreModuleItem {
   num: string;
@@ -142,23 +154,74 @@ export function HomeHub({
 
   return (
     <div className="mx-auto max-w-2xl space-y-6 pb-4">
-      {/* Canopy-Inspired Editorial Hero Card */}
+      {/* Website Canopy Hero Card (Daylight & Night Canopy + Slow-Falling Leaves) */}
       <ScrollReveal>
-        <section className="relative overflow-hidden rounded-[26px] border border-black/10 bg-[#0e1a10] p-5 text-white shadow-[0_22px_50px_rgba(14,26,16,0.22)] sm:p-7">
+        <section className="relative overflow-hidden rounded-[26px] border border-[var(--cl-line)] p-5 shadow-[var(--cl-shadow)] sm:p-7">
+          {/* Daylight & Night Canopy Backgrounds */}
+          <img
+            src={canopyDay}
+            alt=""
+            aria-hidden="true"
+            className="canopy-img-day pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+          />
+          <img
+            src={canopyNight}
+            alt=""
+            aria-hidden="true"
+            className="canopy-img-night pointer-events-none absolute inset-0 h-full w-full object-cover object-top"
+          />
+
+          {/* Adaptive Readability Scrim (Light Sage in Day / Deep Twilight in Night) */}
+          <div
+            aria-hidden="true"
+            className="canopy-img-day pointer-events-none absolute inset-0 bg-gradient-to-b from-[#f4f6f0]/70 via-[#f4f6f0]/82 to-[#f4f6f0]/95"
+          />
+          <div
+            aria-hidden="true"
+            className="canopy-img-night pointer-events-none absolute inset-0 bg-gradient-to-b from-[#0b110e]/55 via-[#0b110e]/70 to-[#0b110e]/90"
+          />
+
+          {/* Slow-Falling Canopy Leaves */}
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+            {FALLING_LEAVES.map((leaf, idx) => (
+              <svg
+                key={idx}
+                viewBox="0 0 24 24"
+                width={leaf.size}
+                height={leaf.size}
+                fill="none"
+                style={
+                  {
+                    left: leaf.left,
+                    top: '-20px',
+                    '--leaf-dur': leaf.dur,
+                    '--leaf-delay': leaf.delay,
+                  } as CSSProperties
+                }
+                className="leaf-fall absolute text-[#6f9a2a] opacity-80"
+              >
+                <path
+                  d="M19 4C12 4 6 8.5 6 15.5C6 17.5 7 19.5 8.5 20.5C9.5 16 12.5 12 17 9.5C13.5 13 11.5 16.5 11 20.5C16.5 20 20 15.5 20 9.5C20 7.5 19.6 5.6 19 4Z"
+                  fill="currentColor"
+                />
+              </svg>
+            ))}
+          </div>
+
           <div className="relative z-10 max-w-xl">
-            <p className="font-mono text-[11px] font-semibold tracking-wider text-[#a3e635] uppercase">
-              Civic &amp; Health Accountability · Happy Model School
+            <p className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cl-leaf-strong)] uppercase">
+              Civic &amp; Health Accountability · Produced by Happy Model School
             </p>
 
-            <h2 className="mt-3 font-display text-[30px] leading-[1.08] font-bold tracking-tight text-white sm:text-[36px]">
+            <h2 className="mt-3 font-display text-[30px] leading-[1.08] font-bold tracking-tight text-[var(--cl-ink)] sm:text-[36px]">
               Accountability For{' '}
-              <span className="font-serif-editorial text-[34px] font-normal italic text-[#bef264] sm:text-[40px]">
+              <span className="font-serif-editorial text-[34px] font-normal italic text-[var(--cl-leaf-strong)] sm:text-[40px]">
                 {HERO_WORDS[wordIndex]}
               </span>{' '}
               Action.
             </h2>
 
-            <p className="mt-2.5 text-xs leading-relaxed text-[#cbd5c0] sm:text-sm">
+            <p className="mt-2.5 text-xs leading-relaxed text-[var(--cl-ink-2)] sm:text-sm">
               Turn a single photo into structured municipal action, decode medicine labels, draft 112 child-safety alerts, and track every report privately.
             </p>
 
@@ -166,7 +229,7 @@ export function HomeHub({
               <button
                 type="button"
                 onClick={() => onNavigate('mobile')}
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#84b83b] px-5 py-2 text-xs font-bold text-[#09110a] shadow-lg transition hover:bg-[#99cc4c] active:scale-[0.98]"
+                className="clay-btn-primary inline-flex min-h-[42px] cursor-pointer items-center gap-2 px-5 py-2 text-xs font-bold"
               >
                 <span>Report Civic Issue</span>
                 <ArrowRight className="h-3.5 w-3.5" />
@@ -175,9 +238,9 @@ export function HomeHub({
               <button
                 type="button"
                 onClick={onOpenLocationModal}
-                className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-medium text-[#e7f2d6] transition hover:bg-white/15"
+                className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-medium text-[var(--cl-ink)]"
               >
-                <MapPin className="h-3.5 w-3.5 text-[#a3e635]" />
+                <MapPin className="h-3.5 w-3.5 text-[var(--cl-leaf-strong)]" />
                 <span>{cityLabel || 'Set Ward & City'}</span>
               </button>
             </div>
