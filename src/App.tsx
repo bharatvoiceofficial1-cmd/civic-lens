@@ -1,10 +1,8 @@
 import {
   ArrowLeft,
   Award,
-  Bell,
   ChevronRight,
   ClipboardList,
-  Coins,
   Droplets,
   Home,
   LayoutGrid,
@@ -13,13 +11,9 @@ import {
   Moon,
   QrCode,
   ScanBarcode,
-  Server,
   ShieldAlert,
   Sun,
   User,
-  Wifi,
-  WifiOff,
-  X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { CivicLensLogo } from './components/CivicLensLogo';
@@ -40,11 +34,8 @@ import { syncOfflineDrafts } from './services/offlineDraftService';
 import {
   checkBackendHealth,
   fetchComplaintsFromBackend,
-  getApiBaseUrl,
-  setApiBaseUrl,
 } from './services/openMindAiService';
 import {
-  getRemainingCredits,
   loadRewardSession,
   type RewardSessionState,
 } from './services/rewardService';
@@ -69,10 +60,6 @@ export function App() {
   const [reports, setReports] = useState<CivicReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
   const [rewardState, setRewardState] = useState<RewardSessionState>(() => loadRewardSession());
-  const [backendStatus, setBackendStatus] = useState<{
-    online: boolean;
-    aiConfigured: boolean;
-  }>({ online: false, aiConfigured: false });
 
   const [savedLocation, setSavedLocation] = useState<CivicLocation | null>(() => {
     try {
@@ -92,8 +79,6 @@ export function App() {
     }
   });
 
-  const [showServerModal, setShowServerModal] = useState(false);
-  const [serverUrlDraft, setServerUrlDraft] = useState(() => getApiBaseUrl());
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showInstallQrModal, setShowInstallQrModal] = useState(false);
@@ -121,12 +106,9 @@ export function App() {
   const fetchBackendData = useCallback(async () => {
     const health = await checkBackendHealth();
     if (health?.ok) {
-      setBackendStatus({ online: true, aiConfigured: health.aiConfigured });
       await syncOfflineDrafts();
       const data = await fetchComplaintsFromBackend({ page: 1, limit: 50 });
       setReports(data.items || []);
-    } else {
-      setBackendStatus({ online: false, aiConfigured: false });
     }
   }, []);
 
@@ -135,7 +117,7 @@ export function App() {
     try {
       await fetchBackendData();
     } catch {
-      setBackendStatus({ online: false, aiConfigured: false });
+      // Ignore transient network errors
     } finally {
       setLoadingReports(false);
     }
@@ -148,29 +130,18 @@ export function App() {
         const health = await checkBackendHealth();
         if (!active) return;
         if (health?.ok) {
-          setBackendStatus({ online: true, aiConfigured: health.aiConfigured });
           await syncOfflineDrafts();
           const data = await fetchComplaintsFromBackend({ page: 1, limit: 50 });
           if (active) setReports(data.items || []);
-        } else {
-          setBackendStatus({ online: false, aiConfigured: false });
         }
       } catch {
-        if (active) setBackendStatus({ online: false, aiConfigured: false });
+        // Ignore transient network errors
       }
     })();
     return () => {
       active = false;
     };
   }, []);
-
-  const handleSaveServerUrl = async () => {
-    setApiBaseUrl(serverUrlDraft);
-    setShowServerModal(false);
-    await loadBackendState();
-  };
-
-  const remainingCredits = getRemainingCredits(rewardState);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -238,7 +209,7 @@ export function App() {
             ))}
           </nav>
 
-          <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
@@ -252,34 +223,6 @@ export function App() {
                 <Sun className="h-4 w-4 text-[#bef264]" />
               )}
             </button>
-
-            <button
-              type="button"
-              onClick={() => setActiveTab('rewards')}
-              className="clay-btn inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 px-2.5 py-1.5 font-mono text-xs font-semibold text-[var(--cl-ink)]"
-              title="Daily Credits Remaining"
-            >
-              <Coins className="h-3.5 w-3.5 text-[var(--cl-leaf-strong)]" />
-              <span>{remainingCredits === null ? '∞' : `${remainingCredits} cr`}</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setServerUrlDraft(getApiBaseUrl());
-                setShowServerModal(true);
-              }}
-              className="clay-btn relative inline-flex h-9 w-9 cursor-pointer items-center justify-center text-[var(--cl-ink)]"
-              title={backendStatus.online ? 'Backend Online' : 'Backend Offline — Tap to configure'}
-              aria-label="System notifications and server status"
-            >
-              <Bell className="h-4 w-4 text-[var(--cl-ink)]" />
-              <span
-                className={`absolute top-2 right-2 h-2 w-2 rounded-full ${
-                  backendStatus.online ? 'bg-emerald-500' : 'bg-red-500'
-                }`}
-              />
-            </button>
           </div>
         </div>
       </header>
@@ -287,7 +230,7 @@ export function App() {
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6">
         {TOOL_TABS.has(activeTab) && (
-          <div className="mx-auto mb-4 flex max-w-2xl items-center justify-between">
+          <div className="mx-auto mb-4 flex max-w-2xl items-center">
             <button
               type="button"
               onClick={() => setActiveTab('home')}
@@ -295,16 +238,6 @@ export function App() {
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Back to Home</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowLocationModal(true)}
-              className="clay-btn inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--cl-ink)]"
-            >
-              <MapPin className="h-3 w-3 text-[var(--cl-leaf-strong)]" />
-              <span className="max-w-[140px] truncate">
-                {savedLocation?.city || savedLocation?.ward || 'Set Location'}
-              </span>
             </button>
           </div>
         )}
@@ -501,32 +434,6 @@ export function App() {
                     </div>
                     <ChevronRight className="h-4 w-4 text-slate-400" />
                   </button>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setServerUrlDraft(getApiBaseUrl());
-                      setShowServerModal(true);
-                    }}
-                    className="clay-card flex w-full cursor-pointer items-center justify-between p-4 text-left hover:border-white/20"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 bg-white/5">
-                        {backendStatus.online ? (
-                          <Wifi className="h-5 w-5 text-emerald-400" />
-                        ) : (
-                          <WifiOff className="h-5 w-5 text-red-400" />
-                        )}
-                      </div>
-                      <div>
-                        <p className="font-display text-sm font-bold text-white">Cloud Backend Status</p>
-                        <p className="text-xs text-slate-400">
-                          {backendStatus.online ? 'Connected to CivicLens Cloudflare API' : 'Offline — Tap to configure'}
-                        </p>
-                      </div>
-                    </div>
-                    <ChevronRight className="h-4 w-4 text-slate-400" />
-                  </button>
                 </div>
               </ScrollReveal>
             </div>
@@ -602,69 +509,6 @@ export function App() {
         onSave={handleSaveLocation}
         onClose={() => setShowLocationModal(false)}
       />
-
-      {/* Backend Server URL Modal */}
-      {showServerModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-xs"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="clay-card w-full max-w-md p-6">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="neu-inset flex h-10 w-10 items-center justify-center text-white">
-                  <Server className="h-4 w-4 text-blue-400" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-white">Backend Server URL</h2>
-                  <p className="text-xs text-slate-400">
-                    Connected to CivicLens cloud API
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowServerModal(false)}
-                className="clay-btn flex h-9 w-9 cursor-pointer items-center justify-center text-white"
-                aria-label="Close"
-              >
-                <X className="h-4 w-4 text-white" />
-              </button>
-            </div>
-
-            <div className="mt-5 space-y-3">
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-300">
-                Server Base URL
-              </label>
-              <input
-                type="url"
-                value={serverUrlDraft}
-                onChange={(e) => setServerUrlDraft(e.target.value)}
-                placeholder="https://civiclens-api.civiclens-bharatvoice.workers.dev"
-                className="neu-inset min-h-[44px] w-full px-3.5 py-2 font-mono text-sm text-white outline-none"
-              />
-            </div>
-
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setShowServerModal(false)}
-                className="clay-btn min-h-[44px] cursor-pointer px-4 py-2 text-sm font-bold text-white"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveServerUrl}
-                className="clay-btn-primary min-h-[44px] cursor-pointer px-5 py-2 text-sm font-bold"
-              >
-                Connect
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,12 +1,7 @@
 import {
   ArrowRight,
-  Award,
   ChevronDown,
-  ChevronRight,
-  ClipboardList,
   Landmark,
-  LayoutGrid,
-  Leaf,
   MapPin,
   PhoneCall,
   ScanBarcode,
@@ -15,7 +10,6 @@ import {
   Siren,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { CivicMotionGraphic } from './CivicMotionGraphic';
 import { ScrollReveal } from './ScrollReveal';
 
 export type AppSection =
@@ -151,71 +145,41 @@ export function HomeHub({
       {/* Canopy-Inspired Editorial Hero Card */}
       <ScrollReveal>
         <section className="relative overflow-hidden rounded-[26px] border border-black/10 bg-[#0e1a10] p-5 text-white shadow-[0_22px_50px_rgba(14,26,16,0.22)] sm:p-7">
-          {/* Subtle leaf-canopy atmospheric glow */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-20 h-72 w-72 rounded-full bg-[#6f9a2a]/30 blur-3xl"
-          />
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 -left-16 h-64 w-64 rounded-full bg-[#84b83b]/15 blur-3xl"
-          />
+          <div className="relative z-10 max-w-xl">
+            <p className="font-mono text-[11px] font-semibold tracking-wider text-[#a3e635] uppercase">
+              Civic &amp; Health Accountability · Happy Model School
+            </p>
 
-          <div className="relative z-10 flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-md flex-1">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-[11px] font-semibold tracking-wide text-[#d9f99d]">
-                <Leaf className="h-3.5 w-3.5 text-[#a3e635]" />
-                <span>Civic &amp; Health Accountability</span>
-              </div>
+            <h2 className="mt-3 font-display text-[30px] leading-[1.08] font-bold tracking-tight text-white sm:text-[36px]">
+              Accountability For{' '}
+              <span className="font-serif-editorial text-[34px] font-normal italic text-[#bef264] sm:text-[40px]">
+                {HERO_WORDS[wordIndex]}
+              </span>{' '}
+              Action.
+            </h2>
 
-              <h2 className="mt-3.5 font-display text-[30px] leading-[1.08] font-bold tracking-tight text-white sm:text-[36px]">
-                Accountability For{' '}
-                <span className="font-serif-editorial text-[34px] font-normal italic text-[#bef264] sm:text-[40px]">
-                  {HERO_WORDS[wordIndex]}
-                </span>{' '}
-                Action.
-              </h2>
+            <p className="mt-2.5 text-xs leading-relaxed text-[#cbd5c0] sm:text-sm">
+              Turn a single photo into structured municipal action, decode medicine labels, draft 112 child-safety alerts, and track every report privately.
+            </p>
 
-              <p className="mt-2.5 text-xs leading-relaxed text-[#cbd5c0] sm:text-sm">
-                Turn a single photo into structured municipal action, decode medicine labels, draft 112 child-safety alerts, and track every report privately.
-              </p>
+            <div className="mt-5 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('mobile')}
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#84b83b] px-5 py-2 text-xs font-bold text-[#09110a] shadow-lg transition hover:bg-[#99cc4c] active:scale-[0.98]"
+              >
+                <span>Report Civic Issue</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
 
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={onOpenLocationModal}
-                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-[#e7f2d6] transition hover:bg-white/15"
-                >
-                  <MapPin className="h-3 w-3 text-[#a3e635]" />
-                  <span>{cityLabel || 'Set Ward & City'}</span>
-                </button>
-                <span className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-black/25 px-2.5 py-1 text-[11px] font-medium text-[#b5c4a8]">
-                  Built with pride by Happy Model School
-                </span>
-              </div>
-
-              <div className="mt-5 flex flex-wrap items-center gap-2.5">
-                <button
-                  type="button"
-                  onClick={() => onNavigate('mobile')}
-                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-full bg-[#84b83b] px-5 py-2 text-xs font-bold text-[#09110a] shadow-lg transition hover:bg-[#99cc4c] active:scale-[0.98]"
-                >
-                  <span>Report Civic Issue</span>
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onNavigate('services')}
-                  className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-4 py-2 text-xs font-semibold text-white transition hover:bg-white/15 active:scale-[0.98]"
-                >
-                  <span>Explore Modules</span>
-                  <ChevronRight className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            </div>
-
-            <div className="hidden shrink-0 sm:block">
-              <CivicMotionGraphic className="h-40 w-40" />
+              <button
+                type="button"
+                onClick={onOpenLocationModal}
+                className="inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 py-2 text-xs font-medium text-[#e7f2d6] transition hover:bg-white/15"
+              >
+                <MapPin className="h-3.5 w-3.5 text-[#a3e635]" />
+                <span>{cityLabel || 'Set Ward & City'}</span>
+              </button>
             </div>
           </div>
         </section>
@@ -245,18 +209,10 @@ export function HomeHub({
       {/* ( 01 ) Impact & Live KPI Strip */}
       <ScrollReveal delayMs={70}>
         <section className="space-y-3">
-          <div className="flex items-center justify-between px-0.5">
+          <div className="px-0.5">
             <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cl-ink-2)] uppercase">
               ( 01 ) Why CivicLens
             </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('rewards')}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--cl-leaf-strong)] hover:underline"
-            >
-              <Award className="h-3.5 w-3.5" />
-              <span>Sevak Rewards</span>
-            </button>
           </div>
 
           <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
@@ -282,18 +238,10 @@ export function HomeHub({
       {/* ( 02 ) Core Modules Interactive Accordion */}
       <ScrollReveal delayMs={100}>
         <section className="space-y-3">
-          <div className="flex items-center justify-between px-0.5">
+          <div className="px-0.5">
             <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cl-ink-2)] uppercase">
               ( 02 ) Core Modules
             </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('services')}
-              className="inline-flex cursor-pointer items-center gap-0.5 text-xs font-semibold text-[var(--cl-leaf-strong)] hover:underline"
-            >
-              <span>See All</span>
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
           </div>
 
           <div className="space-y-2.5">
@@ -373,19 +321,9 @@ export function HomeHub({
       {/* ( 03 ) How CivicLens Works */}
       <ScrollReveal delayMs={130}>
         <section className="clay-card p-5">
-          <div className="flex items-center justify-between">
-            <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cl-ink-2)] uppercase">
-              ( 03 ) How CivicLens Works
-            </span>
-            <button
-              type="button"
-              onClick={() => onNavigate('desktop')}
-              className="inline-flex cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--cl-leaf-strong)] hover:underline"
-            >
-              <ClipboardList className="h-3.5 w-3.5" />
-              <span>Ledger</span>
-            </button>
-          </div>
+          <span className="font-mono text-[11px] font-semibold tracking-wider text-[var(--cl-ink-2)] uppercase">
+            ( 03 ) How CivicLens Works
+          </span>
 
           <div className="mt-3.5 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
             {WORKFLOW_STEPS.map((step) => (
@@ -408,23 +346,13 @@ export function HomeHub({
       {/* Verified Municipal Registry Snapshot */}
       <ScrollReveal delayMs={150}>
         <section className="clay-card p-5">
-          <div className="flex items-center justify-between gap-2">
-            <div>
-              <h3 className="font-display text-sm font-bold text-[var(--cl-ink)]">
-                Verified Municipal &amp; Helpline Registry
-              </h3>
-              <p className="mt-0.5 text-xs text-[var(--cl-ink-2)]">
-                20+ pre-mapped Indian corporations, CPGRAMS &amp; 112 emergency desk
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => onNavigate('mobile')}
-              className="clay-btn inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-semibold"
-            >
-              <LayoutGrid className="h-3.5 w-3.5 text-[var(--cl-leaf-strong)]" />
-              <span>Use</span>
-            </button>
+          <div>
+            <h3 className="font-display text-sm font-bold text-[var(--cl-ink)]">
+              Verified Municipal &amp; Helpline Registry
+            </h3>
+            <p className="mt-0.5 text-xs text-[var(--cl-ink-2)]">
+              20+ pre-mapped Indian corporations, CPGRAMS &amp; 112 emergency desk
+            </p>
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {FEATURED_REGISTRIES.map((city) => (
