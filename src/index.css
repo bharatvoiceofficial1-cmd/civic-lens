@@ -443,17 +443,57 @@ html:not([data-theme="dark"]) .cl-keep-white {
 }
 
 html:not([data-theme="dark"]) .clay-card .text-slate-100,
-html:not([data-theme="dark"]) .clay-card .text-slate-200 {
-  color: #1e291b;
+html:not([data-theme="dark"]) .clay-card .text-slate-200,
+html:not([data-theme="dark"]) .clay-card .text-zinc-100,
+html:not([data-theme="dark"]) .clay-card .text-zinc-200,
+html:not([data-theme="dark"]) .neu-inset .text-zinc-100,
+html:not([data-theme="dark"]) .neu-inset .text-zinc-200 {
+  color: #10150d;
 }
 
 html:not([data-theme="dark"]) .clay-card .text-slate-300,
 html:not([data-theme="dark"]) .clay-card .text-slate-400,
+html:not([data-theme="dark"]) .clay-card .text-zinc-300,
+html:not([data-theme="dark"]) .clay-card .text-zinc-400,
 html:not([data-theme="dark"]) .neu-inset .text-slate-300,
-html:not([data-theme="dark"]) .neu-inset .text-slate-400 {
-  color: var(--cl-ink-2);
+html:not([data-theme="dark"]) .neu-inset .text-slate-400,
+html:not([data-theme="dark"]) .neu-inset .text-zinc-300,
+html:not([data-theme="dark"]) .neu-inset .text-zinc-400 {
+  color: #4b5546;
 }
 
+html:not([data-theme="dark"]) .clay-card .text-emerald-300,
+html:not([data-theme="dark"]) .clay-card .text-emerald-400 {
+  color: #166534;
+}
+
+html:not([data-theme="dark"]) .clay-card .text-amber-300,
+html:not([data-theme="dark"]) .clay-card .text-amber-400 {
+  color: #92400e;
+}
+
+html:not([data-theme="dark"]) .clay-card .text-red-300,
+html:not([data-theme="dark"]) .clay-card .text-red-400 {
+  color: #991b1b;
+}
+
+html:not([data-theme="dark"]) .clay-card .bg-emerald-950\/40,
+html:not([data-theme="dark"]) .clay-card .bg-emerald-950\/60 {
+  background-color: #dcfce7;
+}
+
+html:not([data-theme="dark"]) .clay-card .bg-amber-950\/40,
+html:not([data-theme="dark"]) .clay-card .bg-amber-950\/60 {
+  background-color: #fef3c7;
+}
+
+html:not([data-theme="dark"]) .clay-card .bg-red-950\/40,
+html:not([data-theme="dark"]) .clay-card .bg-red-950\/60 {
+  background-color: #fee2e2;
+}
+
+html:not([data-theme="dark"]) .clay-card .bg-white\/5,
+html:not([data-theme="dark"]) .clay-card .bg-white\/10,
 html:not([data-theme="dark"]) .clay-card .bg-\[\#0b1120\],
 html:not([data-theme="dark"]) .clay-card .bg-\[\#111829\] {
   background-color: var(--cl-card-2);

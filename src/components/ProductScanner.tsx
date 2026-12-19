@@ -1,10 +1,13 @@
 import {
   AlertTriangle,
+  Check,
+  Copy,
   ExternalLink,
   Globe,
   ImagePlus,
   Loader2,
   ScanBarcode,
+  Share2,
   ShieldAlert,
   ShoppingBag,
   Tag,
@@ -82,6 +85,7 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [product, setProduct] = useState<ProductScanResult | null>(null);
+  const [copiedReport, setCopiedReport] = useState(false);
 
   const handleUploadClick = async () => {
     setImageError(null);
@@ -351,38 +355,102 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
             <div className="mt-5 space-y-4">
               <div className="neu-inset p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-zinc-200">
+                  <span className="text-xs font-bold uppercase tracking-wider text-[var(--cl-ink-2)]">
                     {product.category} · {product.brand}
                   </span>
                   {product.barcode_number && (
-                    <span className="rounded-lg bg-white px-2.5 py-0.5 font-mono text-xs font-bold text-zinc-100">
+                    <span className="rounded-lg border border-[var(--cl-line)] bg-[var(--cl-card)] px-2.5 py-0.5 font-mono text-xs font-bold text-[var(--cl-ink)]">
                       #{product.barcode_number}
                     </span>
                   )}
                 </div>
-                <h3 className="mt-1 text-xl font-bold text-white">
+                <h3 className="mt-1 text-xl font-bold text-[var(--cl-ink)]">
                   {product.product_name}
                 </h3>
-                <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-emerald-950/40 px-3 py-1 text-xs font-bold text-emerald-950">
+                <p className="mt-2 inline-flex items-center gap-1.5 rounded-lg bg-[var(--cl-soft)] px-3 py-1 text-xs font-bold text-[var(--cl-leaf-strong)]">
                   <Tag className="h-3.5 w-3.5" />
                   {product.price_info}
                 </p>
               </div>
 
               <div className="neu-inset p-4 text-sm">
-                <p className="font-bold text-zinc-200">Product Brief</p>
-                <p className="mt-1 leading-relaxed text-white">{product.product_brief}</p>
+                <p className="font-bold text-[var(--cl-ink-2)]">Product Brief</p>
+                <p className="mt-1 leading-relaxed text-[var(--cl-ink)]">{product.product_brief}</p>
               </div>
 
-              <div className="rounded-xl border border-white/15 bg-white/5 p-4 text-sm text-amber-950">
-                <p className="flex items-center gap-1.5 font-bold">
-                  <ShieldAlert className="h-4 w-4 shrink-0 text-zinc-200" />
+              <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-[var(--cl-ink)]">
+                <p className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-300">
+                  <ShieldAlert className="h-4 w-4 shrink-0" />
                   Precautions &amp; Warnings
                 </p>
-                <p className="mt-1 leading-relaxed">{product.precautions_and_warnings}</p>
+                <p className="mt-1 leading-relaxed text-[var(--cl-ink)]">{product.precautions_and_warnings}</p>
               </div>
 
-              <div className="flex flex-col gap-3 pt-2 sm:flex-row">
+              <div className="flex flex-wrap gap-2.5">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const summary = [
+                      `Product: ${product.product_name} (${product.brand})`,
+                      `Category: ${product.category}`,
+                      product.barcode_number ? `Barcode: ${product.barcode_number}` : '',
+                      `Price / MRP: ${product.price_info}`,
+                      `Details: ${product.product_brief}`,
+                      `Precautions: ${product.precautions_and_warnings}`,
+                      `Amazon: ${product.amazon_url}`,
+                      `Flipkart: ${product.flipkart_url}`,
+                    ]
+                      .filter(Boolean)
+                      .join('\n');
+                    try {
+                      await navigator.clipboard.writeText(summary);
+                      setCopiedReport(true);
+                      setTimeout(() => setCopiedReport(false), 2000);
+                    } catch {
+                      // Ignore
+                    }
+                  }}
+                  className="clay-btn inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold text-[var(--cl-ink)]"
+                >
+                  {copiedReport ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+                  {copiedReport ? 'Copied Details' : 'Copy Full Info'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const summary = [
+                      `Product: ${product.product_name} (${product.brand})`,
+                      `Category: ${product.category}`,
+                      product.barcode_number ? `Barcode: ${product.barcode_number}` : '',
+                      `Price / MRP: ${product.price_info}`,
+                      `Details: ${product.product_brief}`,
+                      `Precautions: ${product.precautions_and_warnings}`,
+                      `Amazon: ${product.amazon_url}`,
+                    ]
+                      .filter(Boolean)
+                      .join('\n');
+                    if (navigator.share) {
+                      try {
+                        await navigator.share({
+                          title: `${product.product_name} — CivicLens`,
+                          text: summary,
+                        });
+                        return;
+                      } catch {
+                        // Fallback to WhatsApp share
+                      }
+                    }
+                    window.open(`https://wa.me/?text=${encodeURIComponent(summary)}`, '_blank', 'noopener,noreferrer');
+                  }}
+                  className="clay-btn-whatsapp inline-flex min-h-[42px] cursor-pointer items-center gap-1.5 px-3.5 py-2 text-xs font-bold"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  Share Product Info
+                </button>
+              </div>
+
+              <div className="flex flex-col gap-3 pt-1 sm:flex-row">
                 <a
                   href={product.amazon_url}
                   target="_blank"
@@ -397,7 +465,7 @@ export function ProductScanner({ onRewardUpdated }: ProductScannerProps) {
                   href={product.flipkart_url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="clay-btn flex min-h-[48px] items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-zinc-100"
+                  className="clay-btn flex min-h-[48px] items-center justify-center gap-2 px-4 py-3 text-sm font-bold text-[var(--cl-ink)]"
                 >
                   Compare on Flipkart
                   <ExternalLink className="h-4 w-4" />

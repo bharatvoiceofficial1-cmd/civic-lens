@@ -428,9 +428,9 @@ export function MobileReporter({
       case 'Critical':
         return 'bg-red-100 text-red-900 border-red-300';
       case 'High':
-        return 'bg-white/5 text-zinc-200 border-white/15';
+        return 'bg-amber-100 text-amber-900 border-amber-300';
       case 'Medium':
-        return 'bg-[#121216] text-white border-white/10';
+        return 'bg-sky-100 text-sky-900 border-sky-300';
       default:
         return 'bg-slate-200 text-slate-800 border-slate-300';
     }
@@ -890,7 +890,7 @@ export function MobileReporter({
                     >
                       {analysis.severity}
                     </span>
-                    <span className="rounded-lg bg-white px-2.5 py-1 font-mono text-xs font-bold text-zinc-100">
+                    <span className="rounded-lg border border-[var(--cl-line)] bg-[var(--cl-card)] px-2.5 py-1 font-mono text-xs font-bold text-[var(--cl-ink)]">
                       {analysis.confidence_score}% Confidence
                     </span>
                     <button
@@ -919,7 +919,7 @@ export function MobileReporter({
                             source_type: 'manual',
                           })
                         }
-                        className="min-h-[38px] w-full rounded-xl border border-white/10 bg-white px-2.5 text-xs font-bold text-white"
+                        className="min-h-[38px] w-full rounded-xl border border-[var(--cl-line)] bg-[var(--cl-card)] px-2.5 text-xs font-bold text-[var(--cl-ink)]"
                       >
                         {SUPPORTED_CATEGORIES.map((cat) => (
                           <option key={cat} value={cat}>
@@ -941,7 +941,7 @@ export function MobileReporter({
                             source_type: 'manual',
                           })
                         }
-                        className="min-h-[38px] w-full rounded-xl border border-white/10 bg-white px-2.5 text-xs font-bold text-white"
+                        className="min-h-[38px] w-full rounded-xl border border-[var(--cl-line)] bg-[var(--cl-card)] px-2.5 text-xs font-bold text-[var(--cl-ink)]"
                       >
                         <option value="Low">Low</option>
                         <option value="Medium">Medium</option>
