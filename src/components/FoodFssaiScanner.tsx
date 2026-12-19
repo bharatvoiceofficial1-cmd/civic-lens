@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  Camera,
   Check,
   CheckCircle2,
   Copy,
@@ -42,6 +43,7 @@ const LANGUAGES = [
 
 export function FoodFssaiScanner({ onRewardUpdated }: FoodFssaiScannerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const cameraInputRef = useRef<HTMLInputElement | null>(null);
   const [imagePreview, setImagePreview] = useState('');
   const [imageMimeType, setImageMimeType] = useState('image/jpeg');
   const [barcodeInput, setBarcodeInput] = useState('');
@@ -131,6 +133,14 @@ export function FoodFssaiScanner({ onRewardUpdated }: FoodFssaiScannerProps) {
             onChange={handleFileChange}
             className="hidden"
           />
+          <input
+            ref={cameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            onChange={handleFileChange}
+            className="hidden"
+          />
 
           {processing ? (
             <div className="neu-inset flex h-44 flex-col items-center justify-center">
@@ -170,19 +180,29 @@ export function FoodFssaiScanner({ onRewardUpdated }: FoodFssaiScannerProps) {
           ) : (
             <div className="neu-inset p-5 text-center">
               <p className="text-sm font-bold text-[var(--cl-ink)]">
-                Upload Packaged Food Label
+                Scan or Upload Back of Product
               </p>
               <p className="mt-1 text-xs text-[var(--cl-ink-2)]">
-                Checks 14-digit FSSAI license, Mfg/Expiry usability, hidden sugars, allergens &amp; child safety.
+                No FSSAI license number needed — just scan or upload the back of the pack to check FSSAI, Mfg/Expiry usability, sugar, allergens &amp; child safety.
               </p>
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="clay-btn-primary mt-4 flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-bold"
-              >
-                <ImagePlus className="h-4 w-4" />
-                Upload Food Pack Photo
-              </button>
+              <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  onClick={() => cameraInputRef.current?.click()}
+                  className="clay-btn-primary flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 px-3 py-2.5 text-xs font-bold"
+                >
+                  <Camera className="h-4 w-4" />
+                  Scan Back of Pack
+                </button>
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="clay-btn flex min-h-[44px] w-full cursor-pointer items-center justify-center gap-2 px-3 py-2.5 text-xs font-bold"
+                >
+                  <ImagePlus className="h-4 w-4" />
+                  Upload Photo
+                </button>
+              </div>
             </div>
           )}
 
