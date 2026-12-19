@@ -133,3 +133,65 @@ export interface ProductScanResult {
   amazon_url: string;
   flipkart_url: string;
 }
+
+export interface PublicMapIssue {
+  id: string;
+  latitude: number;
+  longitude: number;
+  issue_category: string;
+  issue_title: string;
+  severity: SeverityLevel;
+  status: ComplaintStatus;
+  ward: string;
+  city: string;
+  created_at: string;
+}
+
+export interface FoodFssaiAnalysisResult {
+  is_valid_food: boolean;
+  rejection_reason: string | null;
+  product_name: string;
+  brand: string;
+  fssai_license_number: string | null;
+  fssai_status: 'Verified Format (14-digit)' | 'Not Visible on Label';
+  mfg_or_expiry_found: string;
+  is_still_usable: boolean;
+  usability_verdict: string;
+  overall_safety: 'Safe' | 'Caution' | 'Avoid';
+  ingredients_summary: string;
+  sugar_sodium_alert: string;
+  allergen_warnings: string;
+  child_safety_note: string;
+}
+
+export interface EmergencyResponder {
+  responder_owner_id: string;
+  responder_name: string;
+  action: 'interested' | 'denied';
+  latitude: number | null;
+  longitude: number | null;
+  updated_at: string;
+}
+
+export interface EmergencyAlertItem {
+  id: string;
+  title: string;
+  category: string;
+  severity: SeverityLevel;
+  city: string;
+  state: string;
+  ward: string;
+  created_at: string;
+  status: 'active' | 'resolved';
+  is_mine: boolean;
+  my_action: 'interested' | 'denied' | null;
+  interested_count: number;
+  // Detailed fields only returned when is_mine === true or my_action === 'interested'
+  reporter_name?: string;
+  description?: string;
+  address?: string;
+  latitude?: number;
+  longitude?: number;
+  image_url?: string;
+  responders?: EmergencyResponder[];
+}

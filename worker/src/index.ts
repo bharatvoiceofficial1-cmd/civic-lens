@@ -249,6 +249,41 @@ async function verifyPassword(password: string, stored: string): Promise<boolean
   return computed === stored;
 }
 
+const FOOD_FSSAI_SYSTEM_PROMPT = `You are a Packaged Food & FSSAI Label Inspector inside CivicLens.
+
+You will receive:
+1. A photograph of a packaged food/snack/beverage label (front, nutrition, ingredients, FSSAI, or Mfg/Expiry date).
+2. Optional barcode/metadata and today's current date (YYYY-MM-DD).
+3. The user's preferred language.
+
+Rules:
+1. If the image is clearly NOT a food/beverage package or completely unreadable, set "is_valid_food" to false and explain politely in "rejection_reason".
+2. Look carefully for:
+   - Any 14-digit FSSAI license number (e.g., "10012011000123"). If visible, extract the 14 digits; otherwise set null and "fssai_status": "Not Visible on Label".
+   - Any Manufacturing Date, Expiry Date, Use-By, or Best Before text. Compare it honestly against today's date provided in the prompt:
+     - If clearly expired before today's date -> "is_still_usable": false, "overall_safety": "Avoid", explain clearly in "usability_verdict".
+     - If within shelf-life / not expired -> "is_still_usable": true, explain in "usability_verdict".
+     - If date is not visible in the photo -> "is_still_usable": true (with clear note to verify the stamped Best-Before/Expiry date on the pack before consuming).
+3. Summarize key ingredients, added sugar/sodium/trans-fat alerts, common allergens (milk, nuts, soy, wheat/gluten, etc.), and child-safety notes in the requested language.
+
+Return ONLY valid JSON matching this exact schema:
+{
+  "is_valid_food": true,
+  "rejection_reason": null,
+  "product_name": "Product name",
+  "brand": "Brand name",
+  "fssai_license_number": "14-digit number or null",
+  "fssai_status": "Verified Format (14-digit) | Not Visible on Label",
+  "mfg_or_expiry_found": "Extracted date text or Not visible in photo",
+  "is_still_usable": true,
+  "usability_verdict": "Clear statement on whether the package is still usable or expired",
+  "overall_safety": "Safe | Caution | Avoid",
+  "ingredients_summary": "Key ingredients and nutrition highlights",
+  "sugar_sodium_alert": "Assessment of added sugar, sodium, palm oil, or additives",
+  "allergen_warnings": "Visible or likely allergens",
+  "child_safety_note": "Practical note for children/families"
+}`;
+
 function parseModelJson<T = Record<string, unknown>>(rawText: string): T {
   const stripped = rawText
     .trim()
@@ -275,6 +310,46 @@ function json(data: unknown, status = 200) {
       ...corsHeaders(),
     },
   });
+}
+
+async function ensureEmergencyTables(db: D1Database): Promise<void> {
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS emergency_alerts (
+        id TEXT PRIMARY KEY,
+        reporter_owner_id TEXT NOT NULL,
+        reporter_name TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        description TEXT NOT NULL,
+        severity TEXT NOT NULL,
+        latitude REAL NOT NULL,
+        longitude REAL NOT NULL,
+        address TEXT NOT NULL,
+        ward TEXT NOT NULL,
+        city TEXT NOT NULL,
+        state TEXT NOT NULL,
+        image_data TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'active',
+        created_at TEXT NOT NULL
+      )`
+    )
+    .run();
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS emergency_responses (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        alert_id TEXT NOT NULL,
+        responder_owner_id TEXT NOT NULL,
+        responder_name TEXT NOT NULL,
+        action TEXT NOT NULL,
+        latitude REAL,
+        longitude REAL,
+        updated_at TEXT NOT NULL,
+        UNIQUE(alert_id, responder_owner_id)
+      )`
+    )
+    .run();
 }
 
 export default {
@@ -1215,6 +1290,396 @@ export default {
           .run();
         await env.DB.prepare(`DELETE FROM complaints WHERE id = ?`).bind(id).run();
         return json({ deleted: true, id });
+      }
+
+      if (request.method === 'GET' && path === '/api/map/issues') {
+        const category = (url.searchParams.get('category') || '').trim();
+        const severity = (url.searchParams.get('severity') || '').trim();
+        const status = (url.searchParams.get('status') || '').trim();
+
+        const clauses = ['latitude != 0', 'longitude != 0'];
+        const bindings: unknown[] = [];
+        if (category && category !== 'All') {
+          clauses.push('issue_category = ?');
+          bindings.push(category);
+        }
+        if (severity && severity !== 'All') {
+          clauses.push('severity = ?');
+          bindings.push(severity);
+        }
+        if (status && status !== 'All') {
+          clauses.push('status = ?');
+          bindings.push(status);
+        }
+
+        const rows = await env.DB.prepare(
+          `SELECT id, latitude, longitude, issue_category, issue_title, severity, status, ward, city, created_at
+           FROM complaints
+           WHERE ${clauses.join(' AND ')}
+           ORDER BY created_at DESC
+           LIMIT 100`
+        )
+          .bind(...bindings)
+          .all<{
+            id: string;
+            latitude: number;
+            longitude: number;
+            issue_category: string;
+            issue_title: string;
+            severity: string;
+            status: string;
+            ward: string;
+            city: string;
+            created_at: string;
+          }>();
+
+        // Round coordinates to ~110m precision so residential privacy is protected on public map
+        const items = (rows.results || []).map((r) => ({
+          ...r,
+          latitude: Math.round(Number(r.latitude) * 1000) / 1000,
+          longitude: Math.round(Number(r.longitude) * 1000) / 1000,
+        }));
+        return json({ items });
+      }
+
+      if (request.method === 'POST' && path === '/api/analyze-food') {
+        const apiKey = env.GEMINI_API_KEY?.trim();
+        if (!apiKey) {
+          return json({ error: 'Analysis service key is not configured on the server yet.' }, 503);
+        }
+        const body = (await request.json()) as {
+          imageBase64?: string;
+          mimeType?: string;
+          barcode?: string;
+          language?: string;
+        };
+        const barcode = (body.barcode || '').replace(/\D/g, '').trim();
+        if (!body.imageBase64 && !barcode) {
+          return json({ error: 'Please upload a packaged food photo or enter its barcode.' }, 400);
+        }
+
+        let catalogInfo: Record<string, unknown> | null = null;
+        if (barcode) {
+          try {
+            const offRes = await fetch(
+              `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`
+            );
+            if (offRes.ok) {
+              const offJson = (await offRes.json()) as {
+                status?: number;
+                product?: Record<string, unknown>;
+              };
+              if (offJson.status === 1 && offJson.product) {
+                catalogInfo = {
+                  product_name: offJson.product.product_name,
+                  brands: offJson.product.brands,
+                  ingredients_text: offJson.product.ingredients_text,
+                  allergens: offJson.product.allergens,
+                  nutriscore_grade: offJson.product.nutriscore_grade,
+                };
+              }
+            }
+          } catch {
+            // Optional catalog lookup
+          }
+        }
+
+        const parts: Array<Record<string, unknown>> = [];
+        if (body.imageBase64) {
+          const cleanBase64 = body.imageBase64.includes(',')
+            ? body.imageBase64.split(',')[1]
+            : body.imageBase64;
+          parts.push({
+            inline_data: {
+              mime_type: body.mimeType || 'image/jpeg',
+              data: cleanBase64,
+            },
+          });
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        parts.push({
+          text: `Respond in ${body.language || 'English'}. Today's date is ${today}. Barcode: ${
+            barcode || 'Not provided'
+          }. OpenFoodFacts lookup: ${JSON.stringify(catalogInfo)}`,
+        });
+
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
+            apiKey
+          )}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: FOOD_FSSAI_SYSTEM_PROMPT }] },
+              contents: [{ role: 'user', parts }],
+              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+            }),
+          }
+        );
+
+        if (!geminiRes.ok) {
+          const detail = await geminiRes.text();
+          return json(
+            { error: `Analysis upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
+            502
+          );
+        }
+        const payload = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          return json({ error: 'Analysis service returned an empty response.' }, 502);
+        }
+        return json(parseModelJson(rawText));
+      }
+
+      if (request.method === 'POST' && path === '/api/emergencies') {
+        await ensureEmergencyTables(env.DB);
+        const { primaryOwnerId } = await resolveOwnerIdentifiers(request, env);
+        if (!primaryOwnerId) {
+          return json({ error: 'Device or account identity is required to broadcast.' }, 400);
+        }
+        const body = (await request.json()) as {
+          reporterName?: string;
+          title?: string;
+          category?: string;
+          description?: string;
+          severity?: string;
+          latitude?: number;
+          longitude?: number;
+          address?: string;
+          ward?: string;
+          city?: string;
+          state?: string;
+          imageBase64?: string;
+        };
+        if (!body.title || !body.description) {
+          return json({ error: 'Emergency title and description are required.' }, 400);
+        }
+
+        const now = new Date();
+        const datePart = now.toISOString().slice(0, 10).replace(/-/g, '');
+        const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+        const id = `EMG-${datePart}-${rand}`;
+        const createdAt = now.toISOString();
+
+        await env.DB.prepare(
+          `INSERT INTO emergency_alerts (
+            id, reporter_owner_id, reporter_name, title, category, description, severity,
+            latitude, longitude, address, ward, city, state, image_data, status, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)`
+        )
+          .bind(
+            id,
+            primaryOwnerId,
+            (body.reporterName || 'CivicLens Citizen').trim(),
+            body.title.trim(),
+            (body.category || 'Emergency Civic Issue').trim(),
+            body.description.trim(),
+            (body.severity || 'Critical').trim(),
+            Number(body.latitude || 0),
+            Number(body.longitude || 0),
+            (body.address || '').trim(),
+            (body.ward || '').trim(),
+            (body.city || '').trim(),
+            (body.state || '').trim(),
+            body.imageBase64 || '',
+            createdAt
+          )
+          .run();
+
+        return json({ id, status: 'active', created_at: createdAt }, 201);
+      }
+
+      if (request.method === 'GET' && path === '/api/emergencies/active') {
+        await ensureEmergencyTables(env.DB);
+        const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
+        const cutoff = new Date(Date.now() - 1000 * 60 * 60 * 24).toISOString();
+
+        const alertsRes = await env.DB.prepare(
+          `SELECT * FROM emergency_alerts WHERE status = 'active' AND created_at >= ? ORDER BY created_at DESC LIMIT 20`
+        )
+          .bind(cutoff)
+          .all<{
+            id: string;
+            reporter_owner_id: string;
+            reporter_name: string;
+            title: string;
+            category: string;
+            description: string;
+            severity: string;
+            latitude: number;
+            longitude: number;
+            address: string;
+            ward: string;
+            city: string;
+            state: string;
+            image_data: string;
+            status: string;
+            created_at: string;
+          }>();
+
+        const items = [];
+        for (const a of alertsRes.results || []) {
+          const isMine = allowedOwnerIds.includes(a.reporter_owner_id);
+          const respRows = await env.DB.prepare(
+            `SELECT responder_owner_id, responder_name, action, latitude, longitude, updated_at
+             FROM emergency_responses WHERE alert_id = ? ORDER BY updated_at DESC`
+          )
+            .bind(a.id)
+            .all<{
+              responder_owner_id: string;
+              responder_name: string;
+              action: 'interested' | 'denied';
+              latitude: number | null;
+              longitude: number | null;
+              updated_at: string;
+            }>();
+
+          const allResp = respRows.results || [];
+          const myResp = allResp.find((r) => allowedOwnerIds.includes(r.responder_owner_id));
+          if (myResp?.action === 'denied') continue;
+
+          const interestedResponders = allResp.filter((r) => r.action === 'interested');
+          const canViewDetails = isMine || myResp?.action === 'interested';
+
+          items.push({
+            id: a.id,
+            title: a.title,
+            category: a.category,
+            severity: a.severity,
+            city: a.city,
+            state: a.state,
+            ward: a.ward,
+            created_at: a.created_at,
+            status: a.status,
+            is_mine: isMine,
+            my_action: myResp?.action || null,
+            interested_count: interestedResponders.length,
+            ...(canViewDetails
+              ? {
+                  reporter_name: a.reporter_name,
+                  description: a.description,
+                  address: a.address,
+                  latitude: a.latitude,
+                  longitude: a.longitude,
+                  image_url: a.image_data,
+                  responders: interestedResponders,
+                }
+              : {}),
+          });
+        }
+        return json({ items });
+      }
+
+      if (request.method === 'POST' && path.startsWith('/api/emergencies/') && path.endsWith('/respond')) {
+        await ensureEmergencyTables(env.DB);
+        const alertId = decodeURIComponent(path.slice('/api/emergencies/'.length, -'/respond'.length));
+        const { primaryOwnerId } = await resolveOwnerIdentifiers(request, env);
+        if (!primaryOwnerId) {
+          return json({ error: 'Device or account identity is required.' }, 400);
+        }
+        const body = (await request.json()) as {
+          action?: 'interested' | 'denied';
+          responderName?: string;
+          latitude?: number | null;
+          longitude?: number | null;
+        };
+        if (body.action !== 'interested' && body.action !== 'denied') {
+          return json({ error: 'action must be interested or denied.' }, 400);
+        }
+
+        const alert = await env.DB.prepare(`SELECT * FROM emergency_alerts WHERE id = ?`)
+          .bind(alertId)
+          .first<Record<string, unknown>>();
+        if (!alert) {
+          return json({ error: 'Emergency alert not found.' }, 404);
+        }
+
+        const nowIso = new Date().toISOString();
+        await env.DB.prepare(
+          `INSERT INTO emergency_responses (alert_id, responder_owner_id, responder_name, action, latitude, longitude, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(alert_id, responder_owner_id) DO UPDATE SET
+             responder_name = excluded.responder_name,
+             action = excluded.action,
+             latitude = excluded.latitude,
+             longitude = excluded.longitude,
+             updated_at = excluded.updated_at`
+        )
+          .bind(
+            alertId,
+            primaryOwnerId,
+            (body.responderName || 'CivicLens Responder').trim(),
+            body.action,
+            typeof body.latitude === 'number' ? body.latitude : null,
+            typeof body.longitude === 'number' ? body.longitude : null,
+            nowIso
+          )
+          .run();
+
+        if (body.action === 'denied') {
+          return json({ id: alertId, action: 'denied' });
+        }
+
+        const respRows = await env.DB.prepare(
+          `SELECT responder_owner_id, responder_name, action, latitude, longitude, updated_at
+           FROM emergency_responses WHERE alert_id = ? AND action = 'interested' ORDER BY updated_at DESC`
+        )
+          .bind(alertId)
+          .all();
+
+        return json({
+          id: alert.id,
+          title: alert.title,
+          category: alert.category,
+          severity: alert.severity,
+          city: alert.city,
+          state: alert.state,
+          ward: alert.ward,
+          created_at: alert.created_at,
+          status: alert.status,
+          is_mine: false,
+          my_action: 'interested',
+          reporter_name: alert.reporter_name,
+          description: alert.description,
+          address: alert.address,
+          latitude: alert.latitude,
+          longitude: alert.longitude,
+          image_url: alert.image_data,
+          responders: respRows.results || [],
+        });
+      }
+
+      if (request.method === 'PATCH' && path.startsWith('/api/emergencies/') && path.endsWith('/location')) {
+        await ensureEmergencyTables(env.DB);
+        const alertId = decodeURIComponent(path.slice('/api/emergencies/'.length, -'/location'.length));
+        const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
+        const body = (await request.json()) as { latitude?: number; longitude?: number };
+        if (typeof body.latitude !== 'number' || typeof body.longitude !== 'number') {
+          return json({ error: 'latitude and longitude are required.' }, 400);
+        }
+        const alert = await env.DB.prepare(`SELECT reporter_owner_id FROM emergency_alerts WHERE id = ?`)
+          .bind(alertId)
+          .first<{ reporter_owner_id: string }>();
+        if (!alert) return json({ error: 'Emergency alert not found.' }, 404);
+
+        if (allowedOwnerIds.includes(alert.reporter_owner_id)) {
+          await env.DB.prepare(`UPDATE emergency_alerts SET latitude = ?, longitude = ? WHERE id = ?`)
+            .bind(body.latitude, body.longitude, alertId)
+            .run();
+        } else if (allowedOwnerIds.length > 0) {
+          const placeholders = allowedOwnerIds.map(() => '?').join(', ');
+          await env.DB.prepare(
+            `UPDATE emergency_responses SET latitude = ?, longitude = ?, updated_at = ?
+             WHERE alert_id = ? AND responder_owner_id IN (${placeholders})`
+          )
+            .bind(body.latitude, body.longitude, new Date().toISOString(), alertId, ...allowedOwnerIds)
+            .run();
+        }
+        return json({ updated: true });
       }
 
       return json({ error: 'Not found' }, 404);

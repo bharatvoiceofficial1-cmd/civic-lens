@@ -21,7 +21,7 @@ import {
   ShieldAlert,
   Trash2,
 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   detectCurrentLocation,
   reverseGeocodeCoordinates,
@@ -37,6 +37,7 @@ import {
 } from '../services/rewardService';
 import {
   analyzeCivicPhotoViaBackend,
+  broadcastEmergencyAlert,
   saveComplaintToBackend,
   SUPPORTED_CATEGORIES,
   updateComplaintStatusOnBackend,
@@ -52,9 +53,11 @@ import { processImageFile, tryNativePhotoCapture } from '../utils/imageProcessor
 
 interface MobileReporterProps {
   savedLocation: CivicLocation | null;
+  initialPin?: { lat: number; lng: number } | null;
   onLocationUpdated: (loc: CivicLocation) => void;
   onReportSaved: () => void;
   onRewardUpdated: () => void;
+  onEmergencyBroadcasted?: () => void;
 }
 
 const LANGUAGES = [
@@ -90,9 +93,11 @@ const EMPTY_LOCATION: CivicLocation = {
 
 export function MobileReporter({
   savedLocation,
+  initialPin,
   onLocationUpdated,
   onReportSaved,
   onRewardUpdated,
+  onEmergencyBroadcasted,
 }: MobileReporterProps) {
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
@@ -118,6 +123,23 @@ export function MobileReporter({
   const [analyzing, setAnalyzing] = useState(false);
   const [analysisError, setAnalysisError] = useState<string | null>(null);
   const [analysis, setAnalysis] = useState<CivicAnalysisResult | null>(null);
+  const [isEmergencyBroadcast, setIsEmergencyBroadcast] = useState(false);
+
+  useEffect(() => {
+    if (!initialPin) return;
+    let active = true;
+    void (async () => {
+      try {
+        const resolved = await reverseGeocodeCoordinates(initialPin.lat, initialPin.lng);
+        if (active) setLocation(resolved);
+      } catch {
+        // Ignore
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [initialPin]);
   const [isEditingManual, setIsEditingManual] = useState(false);
   const [editableText, setEditableText] = useState('');
 
@@ -325,7 +347,31 @@ export function MobileReporter({
       recordReportWithCredits();
       onRewardUpdated();
       setSavedReport(created);
-      setSaveNotice(`Saved with Tracking ID: ${created.id} (-2 credits)`);
+      if (isEmergencyBroadcast) {
+        try {
+          const rewardProfile = loadRewardSession();
+          await broadcastEmergencyAlert({
+            reporterName: rewardProfile.citizenName || 'CivicLens Citizen',
+            title: analysis.issue_title,
+            category: analysis.issue_category,
+            description: analysis.issue_description,
+            severity: analysis.severity || 'Critical',
+            latitude: location.latitude,
+            longitude: location.longitude,
+            address: location.address,
+            ward: location.ward,
+            city: location.city,
+            state: location.state,
+            imageBase64: imagePreview,
+          });
+          onEmergencyBroadcasted?.();
+          setSaveNotice(`Saved (${created.id}) & Broadcasted Nationwide Emergency Alert!`);
+        } catch {
+          setSaveNotice(`Saved with Tracking ID: ${created.id} (-2 credits)`);
+        }
+      } else {
+        setSaveNotice(`Saved with Tracking ID: ${created.id} (-2 credits)`);
+      }
       onReportSaved();
       return created;
     } catch {
@@ -1033,10 +1079,28 @@ export function MobileReporter({
                   id="whatsapp-draft"
                   value={editableText}
                   onChange={(e) => setEditableText(e.target.value)}
-                  rows={8}
-                  className="neu-inset w-full flex-1 p-4 text-sm leading-relaxed text-white outline-none"
+                  rows={6}
+                  className="neu-inset w-full p-3 text-sm leading-relaxed text-[var(--cl-ink)] outline-none"
                 />
               </div>
+
+              {/* Nationwide Emergency Broadcast Option */}
+              <label className="flex cursor-pointer items-start gap-3 rounded-2xl border border-red-500/35 bg-red-500/10 p-3.5">
+                <input
+                  type="checkbox"
+                  checked={isEmergencyBroadcast}
+                  onChange={(e) => setIsEmergencyBroadcast(e.target.checked)}
+                  className="mt-1 h-4 w-4 accent-red-600"
+                />
+                <div className="text-xs">
+                  <p className="font-bold text-red-700 dark:text-red-300">
+                    Enable Nationwide Emergency Broadcast
+                  </p>
+                  <p className="mt-0.5 text-[var(--cl-ink-2)]">
+                    Notifies other CivicLens phones across India. Responders can tap Interested to view full case details and share live map locations with you.
+                  </p>
+                </div>
+              </label>
 
               {saveNotice && (
                 <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-3.5 py-2.5 text-xs font-bold text-emerald-300">

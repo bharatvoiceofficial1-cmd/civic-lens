@@ -20,6 +20,8 @@ export type AppSection =
   | 'mobile'
   | 'medicine'
   | 'barcode'
+  | 'food'
+  | 'map'
   | 'child'
   | 'desktop'
   | 'rewards'
@@ -97,6 +99,26 @@ const CORE_MODULES: CoreModuleItem[] = [
   },
   {
     num: '05',
+    id: 'food',
+    badge: 'Food Safety',
+    title: 'Packaged Food & FSSAI Checker',
+    summary:
+      'Inspect packaged food labels for 14-digit FSSAI license, Mfg/Expiry usability (whether still usable), hidden sugar/sodium, allergens, and child-safety notes.',
+    tags: ['FSSAI 14-Digit', 'Expiry Usability', 'Allergens', 'Child Safe'],
+    ctaLabel: 'Open Food Checker',
+  },
+  {
+    num: '06',
+    id: 'map',
+    badge: 'Live Map',
+    title: 'Live Civic Issues Map',
+    summary:
+      'Explore privacy-safe reported civic issues across India on OpenStreetMap, filter by category or severity, and tap anywhere to report at a custom pin.',
+    tags: ['OpenStreetMap', 'Category Filter', 'Tap to Report'],
+    ctaLabel: 'Open Live Map',
+  },
+  {
+    num: '07',
     id: 'desktop',
     badge: 'Rewards',
     title: 'Accountability Ledger & Sevak Certificate',

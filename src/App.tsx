@@ -7,6 +7,7 @@ import {
   Home,
   LayoutGrid,
   Leaf,
+  Map as MapIcon,
   MapPin,
   Moon,
   QrCode,
@@ -14,14 +15,18 @@ import {
   ShieldAlert,
   Sun,
   User,
+  Utensils,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { CivicLensLogo } from './components/CivicLensLogo';
 import { DesktopDashboard } from './components/DesktopDashboard';
+import { EmergencyRadarModal } from './components/EmergencyRadarModal';
+import { FoodFssaiScanner } from './components/FoodFssaiScanner';
 import { GoogleAuthModal } from './components/GoogleAuthModal';
 import { HomeHub, type AppSection } from './components/HomeHub';
 import { InstallQrModal } from './components/InstallQrModal';
 import { LandingSplash } from './components/LandingSplash';
+import { LiveMap } from './components/LiveMap';
 import { LocationSetupModal } from './components/LocationSetupModal';
 import { LostChildAlert } from './components/LostChildAlert';
 import { MedicineScanner } from './components/MedicineScanner';
@@ -33,18 +38,19 @@ import { loadAuthSession, type AuthSession } from './services/authService';
 import { syncOfflineDrafts } from './services/offlineDraftService';
 import {
   checkBackendHealth,
+  fetchActiveEmergencies,
   fetchComplaintsFromBackend,
 } from './services/openMindAiService';
 import {
   loadRewardSession,
   type RewardSessionState,
 } from './services/rewardService';
-import type { CivicLocation, CivicReport } from './types/civic';
+import type { CivicLocation, CivicReport, EmergencyAlertItem } from './types/civic';
 
 const SAVED_LOCATION_KEY = 'civiclens_saved_location_v1';
 const THEME_STORAGE_KEY = 'civiclens_theme_v1';
 
-const TOOL_TABS = new Set<AppSection>(['mobile', 'medicine', 'barcode', 'child']);
+const TOOL_TABS = new Set<AppSection>(['mobile', 'medicine', 'barcode', 'food', 'map', 'child']);
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -60,6 +66,8 @@ export function App() {
   const [reports, setReports] = useState<CivicReport[]>([]);
   const [loadingReports, setLoadingReports] = useState(false);
   const [rewardState, setRewardState] = useState<RewardSessionState>(() => loadRewardSession());
+  const [emergencyAlerts, setEmergencyAlerts] = useState<EmergencyAlertItem[]>([]);
+  const [selectedMapPin, setSelectedMapPin] = useState<{ lat: number; lng: number } | null>(null);
 
   const [savedLocation, setSavedLocation] = useState<CivicLocation | null>(() => {
     try {
@@ -122,6 +130,33 @@ export function App() {
       setLoadingReports(false);
     }
   }, [fetchBackendData]);
+
+  const refreshEmergencies = useCallback(async () => {
+    try {
+      const list = await fetchActiveEmergencies();
+      setEmergencyAlerts(list);
+    } catch {
+      // Ignore transient network errors
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    void fetchActiveEmergencies()
+      .then((list) => {
+        if (active) setEmergencyAlerts(list);
+      })
+      .catch(() => {
+        // Ignore transient network errors
+      });
+    const id = window.setInterval(() => {
+      void refreshEmergencies();
+    }, 8000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [refreshEmergencies]);
 
   useEffect(() => {
     let active = true;
@@ -229,6 +264,13 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6">
+        <EmergencyRadarModal
+          alerts={emergencyAlerts}
+          savedLocation={savedLocation}
+          citizenName={authSession?.user.name || rewardState.citizenName || 'CivicLens Citizen'}
+          onRefresh={refreshEmergencies}
+        />
+
         {TOOL_TABS.has(activeTab) && (
           <div className="mx-auto mb-4 flex max-w-2xl items-center">
             <button
@@ -285,6 +327,20 @@ export function App() {
                     tint: 'bg-indigo-500/15 text-indigo-400 border-indigo-400/25',
                   },
                   {
+                    id: 'food' as AppSection,
+                    title: 'Packaged Food & FSSAI',
+                    desc: 'Check FSSAI license, expiry usability, sugar/sodium alerts & allergens.',
+                    icon: Utensils,
+                    tint: 'bg-lime-500/15 text-lime-600 border-lime-500/25',
+                  },
+                  {
+                    id: 'map' as AppSection,
+                    title: 'Live Civic Issues Map',
+                    desc: 'Explore reported civic issues on OpenStreetMap and report at any map pin.',
+                    icon: MapIcon,
+                    tint: 'bg-teal-500/15 text-teal-600 border-teal-500/25',
+                  },
+                  {
                     id: 'child' as AppSection,
                     title: '112 Lost Child Alert',
                     desc: 'Generate a formal police application & instant 112 WhatsApp emergency alert.',
@@ -333,9 +389,11 @@ export function App() {
           ) : activeTab === 'mobile' ? (
             <MobileReporter
               savedLocation={savedLocation}
+              initialPin={selectedMapPin}
               onLocationUpdated={handleSaveLocation}
               onReportSaved={loadBackendState}
               onRewardUpdated={refreshRewards}
+              onEmergencyBroadcasted={() => void refreshEmergencies()}
             />
           ) : activeTab === 'medicine' ? (
             <MedicineScanner
@@ -345,6 +403,16 @@ export function App() {
             />
           ) : activeTab === 'barcode' ? (
             <ProductScanner onRewardUpdated={refreshRewards} />
+          ) : activeTab === 'food' ? (
+            <FoodFssaiScanner onRewardUpdated={refreshRewards} />
+          ) : activeTab === 'map' ? (
+            <LiveMap
+              savedLocation={savedLocation}
+              onReportAtPin={(lat, lng) => {
+                setSelectedMapPin({ lat, lng });
+                setActiveTab('mobile');
+              }}
+            />
           ) : activeTab === 'child' ? (
             <LostChildAlert
               savedLocation={savedLocation}

@@ -3,10 +3,13 @@ import type {
   CivicLocation,
   CivicReport,
   ComplaintStatus,
+  EmergencyAlertItem,
+  FoodFssaiAnalysisResult,
   MedicineAnalysisResult,
   MissingChildAlertResult,
   NearbyPharmacy,
   ProductScanResult,
+  PublicMapIssue,
 } from '../types/civic';
 import { loadAuthSession } from './authService';
 
@@ -328,4 +331,118 @@ export async function analyzeProductBarcodeViaBackend(params: {
   }
 
   return data as unknown as ProductScanResult;
+}
+
+export async function fetchPublicMapIssues(params?: {
+  category?: string;
+  severity?: string;
+}): Promise<PublicMapIssue[]> {
+  const search = new URLSearchParams();
+  if (params?.category && params.category !== 'All') search.set('category', params.category);
+  if (params?.severity && params.severity !== 'All') search.set('severity', params.severity);
+  const res = await fetch(`${getApiBaseUrl()}/api/map/issues?${search.toString()}`);
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(typeof data.error === 'string' ? data.error : 'Failed to load map issues.');
+  }
+  return (data.items as PublicMapIssue[]) || [];
+}
+
+export async function analyzeFoodFssaiViaBackend(params: {
+  imageBase64?: string;
+  mimeType?: string;
+  barcode?: string;
+  language: string;
+}): Promise<FoodFssaiAnalysisResult> {
+  const res = await fetch(`${getApiBaseUrl()}/api/analyze-food`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(params),
+  });
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(
+      typeof data.error === 'string'
+        ? data.error
+        : `Food & FSSAI check failed (HTTP ${res.status}).`
+    );
+  }
+  if (typeof data.is_valid_food !== 'boolean') {
+    throw new Error('Unexpected response from Food & FSSAI service.');
+  }
+  return data as unknown as FoodFssaiAnalysisResult;
+}
+
+export async function broadcastEmergencyAlert(params: {
+  reporterName: string;
+  title: string;
+  category: string;
+  description: string;
+  severity: string;
+  latitude: number;
+  longitude: number;
+  address: string;
+  ward: string;
+  city: string;
+  state: string;
+  imageBase64: string;
+}): Promise<{ id: string; status: string; created_at: string }> {
+  const res = await fetch(`${getApiBaseUrl()}/api/emergencies`, {
+    method: 'POST',
+    headers: buildIdentityHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(params),
+  });
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(
+      typeof data.error === 'string' ? data.error : 'Failed to broadcast emergency alert.'
+    );
+  }
+  return data as { id: string; status: string; created_at: string };
+}
+
+export async function fetchActiveEmergencies(): Promise<EmergencyAlertItem[]> {
+  const res = await fetch(`${getApiBaseUrl()}/api/emergencies/active`, {
+    headers: buildIdentityHeaders(),
+  });
+  if (!res.ok) return [];
+  const data = await parseJsonStrict(res);
+  return (data.items as EmergencyAlertItem[]) || [];
+}
+
+export async function respondToEmergency(
+  alertId: string,
+  params: {
+    action: 'interested' | 'denied';
+    responderName: string;
+    latitude: number | null;
+    longitude: number | null;
+  }
+): Promise<EmergencyAlertItem | null> {
+  const res = await fetch(
+    `${getApiBaseUrl()}/api/emergencies/${encodeURIComponent(alertId)}/respond`,
+    {
+      method: 'POST',
+      headers: buildIdentityHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(params),
+    }
+  );
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(typeof data.error === 'string' ? data.error : 'Failed to respond to alert.');
+  }
+  if (params.action === 'denied') return null;
+  return data as unknown as EmergencyAlertItem;
+}
+
+export async function updateEmergencyLocation(
+  alertId: string,
+  latitude: number,
+  longitude: number
+): Promise<void> {
+  await fetch(`${getApiBaseUrl()}/api/emergencies/${encodeURIComponent(alertId)}/location`, {
+    method: 'PATCH',
+    headers: buildIdentityHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify({ latitude, longitude }),
+  });
 }
