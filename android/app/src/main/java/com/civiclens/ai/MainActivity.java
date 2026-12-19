@@ -35,7 +35,7 @@ public class MainActivity extends BridgeActivity {
 
         View content = findViewById(android.R.id.content);
         if (content != null) {
-            content.setBackgroundColor(midnightBg);
+            content.setBackgroundColor(forestBg);
             ViewCompat.setOnApplyWindowInsetsListener(content, (v, windowInsets) -> {
                 Insets bars = windowInsets.getInsets(
                     WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout()
