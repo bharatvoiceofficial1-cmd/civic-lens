@@ -1682,6 +1682,317 @@ export default {
         return json({ updated: true });
       }
 
+      if (request.method === 'GET' && path === '/api/climate/live') {
+        const lat = Number(url.searchParams.get('lat'));
+        const lng = Number(url.searchParams.get('lng'));
+        if (Number.isNaN(lat) || Number.isNaN(lng)) {
+          return json({ error: 'Valid lat and lng query parameters are required.' }, 400);
+        }
+        const city = (url.searchParams.get('city') || 'Local Area').trim();
+        const heatLimit = Number(url.searchParams.get('heatLimit') || 40);
+        const coldLimit = Number(url.searchParams.get('coldLimit') || 8);
+        const shouldLog = url.searchParams.get('log') !== '0';
+
+        const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,uv_index_max,weather_code&forecast_days=2&timezone=auto`;
+        const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi,pm10,pm2_5,nitrogen_dioxide,ozone&timezone=auto`;
+
+        const [wRes, aRes] = await Promise.all([fetch(weatherUrl), fetch(aqiUrl)]);
+        if (!wRes.ok) {
+          return json({ error: `Real-time weather service error (${wRes.status}).` }, 502);
+        }
+
+        const wData = (await wRes.json()) as {
+          current?: {
+            temperature_2m?: number;
+            relative_humidity_2m?: number;
+            apparent_temperature?: number;
+            is_day?: number;
+            precipitation?: number;
+            weather_code?: number;
+            wind_speed_10m?: number;
+            wind_gusts_10m?: number;
+          };
+          hourly?: {
+            time?: string[];
+            temperature_2m?: number[];
+            apparent_temperature?: number[];
+            weather_code?: number[];
+            precipitation_probability?: number[];
+            wind_speed_10m?: number[];
+          };
+          daily?: {
+            temperature_2m_max?: number[];
+            temperature_2m_min?: number[];
+            uv_index_max?: number[];
+            weather_code?: number[];
+          };
+        };
+
+        const aData = aRes.ok
+          ? ((await aRes.json()) as {
+              current?: {
+                us_aqi?: number;
+                pm10?: number;
+                pm2_5?: number;
+                nitrogen_dioxide?: number;
+                ozone?: number;
+              };
+            })
+          : {};
+
+        const wmoLabel = (code: number): string => {
+          if (code === 0) return 'Clear Sky';
+          if (code === 1 || code === 2) return 'Partly Cloudy';
+          if (code === 3) return 'Overcast';
+          if (code === 45 || code === 48) return 'Fog / Haze';
+          if (code >= 51 && code <= 57) return 'Drizzle';
+          if (code >= 61 && code <= 67) return 'Rain';
+          if (code >= 71 && code <= 77) return 'Snow / Frost';
+          if (code >= 80 && code <= 82) return 'Rain Showers';
+          if (code >= 95) return 'Thunderstorm';
+          return 'Variable';
+        };
+
+        const cur = wData.current || {};
+        const aqiCur = aData.current || {};
+        const tempC = Number((cur.temperature_2m ?? 0).toFixed(1));
+        const apparentC = Number((cur.apparent_temperature ?? tempC).toFixed(1));
+        const humidity = Math.round(cur.relative_humidity_2m ?? 0);
+        const windSpeed = Number((cur.wind_speed_10m ?? 0).toFixed(1));
+        const windGusts = Number((cur.wind_gusts_10m ?? windSpeed).toFixed(1));
+        const precip = Number((cur.precipitation ?? 0).toFixed(1));
+        const wCode = Number(cur.weather_code ?? 0);
+        const wLabel = wmoLabel(wCode);
+        const aqi = Math.round(aqiCur.us_aqi ?? 0);
+
+        const aqiCat =
+          aqi <= 50
+            ? 'Good'
+            : aqi <= 100
+              ? 'Moderate'
+              : aqi <= 150
+                ? 'Sensitive Groups'
+                : aqi <= 200
+                  ? 'Unhealthy'
+                  : aqi <= 300
+                    ? 'Very Unhealthy'
+                    : 'Hazardous';
+
+        // Build next 12 hours expected climate
+        const nowMs = Date.now();
+        const hourlyTimes = wData.hourly?.time || [];
+        const hourlyForecast = [];
+        for (let i = 0; i < hourlyTimes.length && hourlyForecast.length < 12; i++) {
+          const tMs = Date.parse(hourlyTimes[i]);
+          if (!Number.isNaN(tMs) && tMs >= nowMs - 30 * 60 * 1000) {
+            hourlyForecast.push({
+              time: hourlyTimes[i],
+              temp_c: Number((wData.hourly?.temperature_2m?.[i] ?? tempC).toFixed(1)),
+              apparent_c: Number((wData.hourly?.apparent_temperature?.[i] ?? apparentC).toFixed(1)),
+              weather_label: wmoLabel(Number(wData.hourly?.weather_code?.[i] ?? wCode)),
+              precip_prob: Math.round(wData.hourly?.precipitation_probability?.[i] ?? 0),
+              wind_kmh: Number((wData.hourly?.wind_speed_10m?.[i] ?? windSpeed).toFixed(1)),
+            });
+          }
+        }
+
+        const peakNextHoursHeat = hourlyForecast.reduce(
+          (max, h) => Math.max(max, h.apparent_c, h.temp_c),
+          Math.max(tempC, apparentC)
+        );
+        const minNextHoursCold = hourlyForecast.reduce(
+          (min, h) => Math.min(min, h.apparent_c, h.temp_c),
+          Math.min(tempC, apparentC)
+        );
+
+        let alertLevel: 'normal' | 'caution' | 'severe_heat' | 'severe_cold' | 'severe_aqi' =
+          'normal';
+        let shouldVibrate = false;
+        let alertTitle = 'Safe Outdoor & School Ground Conditions';
+        let alertReason = 'Temperature, wind, and air quality are within normal outdoor limits.';
+        let groundAdvisory =
+          'Normal outdoor school assemblies, ground activities, and public commute can proceed.';
+
+        if (tempC >= heatLimit || apparentC >= heatLimit + 2) {
+          alertLevel = 'severe_heat';
+          shouldVibrate = true;
+          alertTitle = `SEVERE HEAT DANGER (${tempC}°C · Feels ${apparentC}°C)`;
+          alertReason = `Current heat exceeds the ${heatLimit}°C danger limit (next-hours peak ${peakNextHoursHeat}°C).`;
+          groundAdvisory =
+            'Suspend open-ground school assemblies, sports, and midday outdoor labour. Move everyone to shade & hydrate immediately.';
+        } else if (tempC <= coldLimit || apparentC <= coldLimit - 2) {
+          alertLevel = 'severe_cold';
+          shouldVibrate = true;
+          alertTitle = `SEVERE COLD DANGER (${tempC}°C · Feels ${apparentC}°C)`;
+          alertReason = `Current cold drops below the ${coldLimit}°C danger limit (next-hours low ${minNextHoursCold}°C).`;
+          groundAdvisory =
+            'Avoid prolonged open-ground exposure for children and elderly. Wear thermal layers and move school assemblies indoors.';
+        } else if (aqi >= 200) {
+          alertLevel = 'severe_aqi';
+          shouldVibrate = true;
+          alertTitle = `SEVERE AIR QUALITY ALERT (AQI ${aqi})`;
+          alertReason = `Air quality is ${aqiCat} (PM2.5 ${aqiCur.pm2_5 ?? 'N/A'} µg/m³).`;
+          groundAdvisory =
+            'Cancel vigorous outdoor ground activities; wear N95 masks outdoors and keep classrooms ventilated safely.';
+        } else if (peakNextHoursHeat >= heatLimit) {
+          alertLevel = 'caution';
+          alertTitle = `Upcoming Heat Advisory (Peak ${peakNextHoursHeat}°C expected)`;
+          alertReason = `Heat is expected to cross ${heatLimit}°C in the coming hours.`;
+          groundAdvisory =
+            'Finish outdoor ground activities early and arrange drinking water & shaded rest areas.';
+        } else if (minNextHoursCold <= coldLimit) {
+          alertLevel = 'caution';
+          alertTitle = `Upcoming Cold Advisory (Low ${minNextHoursCold}°C expected)`;
+          alertReason = `Temperature is expected to drop below ${coldLimit}°C in the coming hours.`;
+          groundAdvisory =
+            'Keep warm clothing ready and limit early-morning or late-evening outdoor ground exposure.';
+        } else if (aqi >= 101 || wCode >= 95) {
+          alertLevel = 'caution';
+          alertTitle = wCode >= 95 ? 'Thunderstorm Advisory' : `Moderate-Poor Air Quality (AQI ${aqi})`;
+          alertReason = wCode >= 95 ? 'Thunderstorm conditions detected.' : `Air quality is ${aqiCat}.`;
+          groundAdvisory = 'Monitor conditions before scheduling long outdoor school or public events.';
+        }
+
+        const fetchedAt = new Date().toISOString();
+        let logged = false;
+        const { primaryOwnerId } = await resolveOwnerIdentifiers(request, env);
+        if (shouldLog && primaryOwnerId) {
+          await env.DB.prepare(
+            `CREATE TABLE IF NOT EXISTS climate_logs (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              owner_id TEXT NOT NULL,
+              city TEXT NOT NULL,
+              latitude REAL NOT NULL,
+              longitude REAL NOT NULL,
+              temperature_c REAL NOT NULL,
+              apparent_temp_c REAL NOT NULL,
+              humidity INTEGER NOT NULL,
+              wind_speed_kmh REAL NOT NULL,
+              weather_label TEXT NOT NULL,
+              aqi INTEGER NOT NULL,
+              aqi_category TEXT NOT NULL,
+              alert_level TEXT NOT NULL,
+              alert_reason TEXT,
+              logged_at TEXT NOT NULL
+            )`
+          ).run();
+
+          await env.DB.prepare(
+            `INSERT INTO climate_logs (
+              owner_id, city, latitude, longitude, temperature_c, apparent_temp_c,
+              humidity, wind_speed_kmh, weather_label, aqi, aqi_category,
+              alert_level, alert_reason, logged_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          )
+            .bind(
+              primaryOwnerId,
+              city,
+              lat,
+              lng,
+              tempC,
+              apparentC,
+              humidity,
+              windSpeed,
+              wLabel,
+              aqi,
+              aqiCat,
+              alertLevel,
+              alertReason,
+              fetchedAt
+            )
+            .run();
+          logged = true;
+        }
+
+        return json({
+          city,
+          latitude: lat,
+          longitude: lng,
+          fetched_at: fetchedAt,
+          temperature_c: tempC,
+          apparent_temp_c: apparentC,
+          humidity,
+          wind_speed_kmh: windSpeed,
+          wind_gusts_kmh: windGusts,
+          precipitation_mm: precip,
+          weather_code: wCode,
+          weather_label: wLabel,
+          is_day: Boolean(cur.is_day ?? 1),
+          aqi,
+          aqi_category: aqiCat,
+          pm25: aqiCur.pm2_5 !== undefined ? Number(aqiCur.pm2_5.toFixed(1)) : null,
+          pm10: aqiCur.pm10 !== undefined ? Number(aqiCur.pm10.toFixed(1)) : null,
+          no2: aqiCur.nitrogen_dioxide !== undefined ? Number(aqiCur.nitrogen_dioxide.toFixed(1)) : null,
+          ozone: aqiCur.ozone !== undefined ? Number(aqiCur.ozone.toFixed(1)) : null,
+          uv_index_max:
+            wData.daily?.uv_index_max?.[0] !== undefined
+              ? Number(wData.daily.uv_index_max[0].toFixed(1))
+              : null,
+          today_max_c:
+            wData.daily?.temperature_2m_max?.[0] !== undefined
+              ? Number(wData.daily.temperature_2m_max[0].toFixed(1))
+              : null,
+          today_min_c:
+            wData.daily?.temperature_2m_min?.[0] !== undefined
+              ? Number(wData.daily.temperature_2m_min[0].toFixed(1))
+              : null,
+          tomorrow_max_c:
+            wData.daily?.temperature_2m_max?.[1] !== undefined
+              ? Number(wData.daily.temperature_2m_max[1].toFixed(1))
+              : null,
+          tomorrow_min_c:
+            wData.daily?.temperature_2m_min?.[1] !== undefined
+              ? Number(wData.daily.temperature_2m_min[1].toFixed(1))
+              : null,
+          tomorrow_label: wmoLabel(Number(wData.daily?.weather_code?.[1] ?? wCode)),
+          alert_level: alertLevel,
+          should_vibrate: shouldVibrate,
+          alert_title: alertTitle,
+          alert_reason: alertReason,
+          ground_advisory: groundAdvisory,
+          hourly_forecast: hourlyForecast,
+          logged,
+        });
+      }
+
+      if (request.method === 'GET' && path === '/api/climate/logs') {
+        await env.DB.prepare(
+          `CREATE TABLE IF NOT EXISTS climate_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            owner_id TEXT NOT NULL,
+            city TEXT NOT NULL,
+            latitude REAL NOT NULL,
+            longitude REAL NOT NULL,
+            temperature_c REAL NOT NULL,
+            apparent_temp_c REAL NOT NULL,
+            humidity INTEGER NOT NULL,
+            wind_speed_kmh REAL NOT NULL,
+            weather_label TEXT NOT NULL,
+            aqi INTEGER NOT NULL,
+            aqi_category TEXT NOT NULL,
+            alert_level TEXT NOT NULL,
+            alert_reason TEXT,
+            logged_at TEXT NOT NULL
+          )`
+        ).run();
+        const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
+        if (allowedOwnerIds.length === 0) {
+          return json({ items: [] });
+        }
+        const placeholders = allowedOwnerIds.map(() => '?').join(', ');
+        const rows = await env.DB.prepare(
+          `SELECT id, city, temperature_c, apparent_temp_c, humidity, wind_speed_kmh,
+                  weather_label, aqi, aqi_category, alert_level, alert_reason, logged_at
+           FROM climate_logs
+           WHERE owner_id IN (${placeholders})
+           ORDER BY id DESC
+           LIMIT 30`
+        )
+          .bind(...allowedOwnerIds)
+          .all();
+        return json({ items: rows.results || [] });
+      }
+
       return json({ error: 'Not found' }, 404);
     } catch (err) {
       console.error('Worker error:', err);

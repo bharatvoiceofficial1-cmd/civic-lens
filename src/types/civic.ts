@@ -195,3 +195,69 @@ export interface EmergencyAlertItem {
   image_url?: string;
   responders?: EmergencyResponder[];
 }
+
+export type ClimateAlertLevel =
+  | 'normal'
+  | 'caution'
+  | 'severe_heat'
+  | 'severe_cold'
+  | 'severe_aqi';
+
+export interface ClimateHourlyPoint {
+  time: string;
+  temp_c: number;
+  apparent_c: number;
+  weather_label: string;
+  precip_prob: number;
+  wind_kmh: number;
+}
+
+export interface ClimateLiveSnapshot {
+  city: string;
+  latitude: number;
+  longitude: number;
+  fetched_at: string;
+  temperature_c: number;
+  apparent_temp_c: number;
+  humidity: number;
+  wind_speed_kmh: number;
+  wind_gusts_kmh: number;
+  precipitation_mm: number;
+  weather_code: number;
+  weather_label: string;
+  is_day: boolean;
+  aqi: number;
+  aqi_category: string;
+  pm25: number | null;
+  pm10: number | null;
+  no2: number | null;
+  ozone: number | null;
+  uv_index_max: number | null;
+  today_max_c: number | null;
+  today_min_c: number | null;
+  tomorrow_max_c: number | null;
+  tomorrow_min_c: number | null;
+  tomorrow_label: string;
+  alert_level: ClimateAlertLevel;
+  should_vibrate: boolean;
+  alert_title: string;
+  alert_reason: string;
+  ground_advisory: string;
+  hourly_forecast: ClimateHourlyPoint[];
+  logged: boolean;
+}
+
+export interface ClimateLogEntry {
+  id: number;
+  city: string;
+  temperature_c: number;
+  apparent_temp_c: number;
+  humidity: number;
+  wind_speed_kmh: number;
+  weather_label: string;
+  aqi: number;
+  aqi_category: string;
+  alert_level: ClimateAlertLevel;
+  alert_reason: string | null;
+  logged_at: string;
+}

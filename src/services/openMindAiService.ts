@@ -2,6 +2,8 @@ import type {
   CivicAnalysisResult,
   CivicLocation,
   CivicReport,
+  ClimateLiveSnapshot,
+  ClimateLogEntry,
   ComplaintStatus,
   EmergencyAlertItem,
   FoodFssaiAnalysisResult,
@@ -445,4 +447,41 @@ export async function updateEmergencyLocation(
     headers: buildIdentityHeaders({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ latitude, longitude }),
   });
+}
+
+export async function fetchLiveClimate(params: {
+  latitude: number;
+  longitude: number;
+  city?: string;
+  heatLimit?: number;
+  coldLimit?: number;
+  log?: boolean;
+}): Promise<ClimateLiveSnapshot> {
+  const search = new URLSearchParams({
+    lat: String(params.latitude),
+    lng: String(params.longitude),
+    city: params.city || 'Local Area',
+    heatLimit: String(params.heatLimit ?? 40),
+    coldLimit: String(params.coldLimit ?? 8),
+    log: params.log === false ? '0' : '1',
+  });
+  const res = await fetch(`${getApiBaseUrl()}/api/climate/live?${search.toString()}`, {
+    headers: buildIdentityHeaders(),
+  });
+  const data = await parseJsonStrict(res);
+  if (!res.ok) {
+    throw new Error(
+      typeof data.error === 'string' ? data.error : `Climate check failed (HTTP ${res.status}).`
+    );
+  }
+  return data as unknown as ClimateLiveSnapshot;
+}
+
+export async function fetchClimateLogs(): Promise<ClimateLogEntry[]> {
+  const res = await fetch(`${getApiBaseUrl()}/api/climate/logs`, {
+    headers: buildIdentityHeaders(),
+  });
+  if (!res.ok) return [];
+  const data = await parseJsonStrict(res);
+  return (data.items as ClimateLogEntry[]) || [];
 }

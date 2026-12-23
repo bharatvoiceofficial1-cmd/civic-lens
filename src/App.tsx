@@ -4,6 +4,7 @@ import {
   ChevronRight,
   ClipboardList,
   Droplets,
+  Flame,
   Home,
   LayoutGrid,
   Leaf,
@@ -13,12 +14,16 @@ import {
   QrCode,
   ScanBarcode,
   ShieldAlert,
+  Snowflake,
   Sun,
+  Thermometer,
   User,
   Utensils,
+  Wind,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { CivicLensLogo } from './components/CivicLensLogo';
+import { ClimateMonitorModal } from './components/ClimateMonitorModal';
 import { DesktopDashboard } from './components/DesktopDashboard';
 import { EmergencyRadarModal } from './components/EmergencyRadarModal';
 import { FoodFssaiScanner } from './components/FoodFssaiScanner';
@@ -39,13 +44,21 @@ import { syncOfflineDrafts } from './services/offlineDraftService';
 import {
   checkBackendHealth,
   fetchActiveEmergencies,
+  fetchClimateLogs,
   fetchComplaintsFromBackend,
+  fetchLiveClimate,
 } from './services/openMindAiService';
 import {
   loadRewardSession,
   type RewardSessionState,
 } from './services/rewardService';
-import type { CivicLocation, CivicReport, EmergencyAlertItem } from './types/civic';
+import type {
+  CivicLocation,
+  CivicReport,
+  ClimateLiveSnapshot,
+  ClimateLogEntry,
+  EmergencyAlertItem,
+} from './types/civic';
 
 const SAVED_LOCATION_KEY = 'civiclens_saved_location_v1';
 const THEME_STORAGE_KEY = 'civiclens_theme_v1';
@@ -90,6 +103,34 @@ export function App() {
   const [authSession, setAuthSession] = useState<AuthSession | null>(() => loadAuthSession());
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [showInstallQrModal, setShowInstallQrModal] = useState(false);
+  const [climateSnapshot, setClimateSnapshot] = useState<ClimateLiveSnapshot | null>(null);
+  const [climateLogs, setClimateLogs] = useState<ClimateLogEntry[]>([]);
+  const [climateLoading, setClimateLoading] = useState(false);
+  const [climateError, setClimateError] = useState<string | null>(null);
+  const [showClimateModal, setShowClimateModal] = useState(false);
+  const [climateBannerDismissed, setClimateBannerDismissed] = useState(false);
+  const [testAlertBanner, setTestAlertBanner] = useState<{
+    kind: 'heat' | 'cold';
+    title: string;
+    message: string;
+  } | null>(null);
+  const [heatLimit, setHeatLimit] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('civiclens_heat_limit_c'));
+      return v >= 30 && v <= 52 ? v : 40;
+    } catch {
+      return 40;
+    }
+  });
+  const [coldLimit, setColdLimit] = useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('civiclens_cold_limit_c'));
+      return v >= -15 && v <= 20 ? v : 8;
+    } catch {
+      return 8;
+    }
+  });
+  const lastVibratedKeyRef = useRef<string>('');
   const [showLanding, setShowLanding] = useState<boolean>(() => {
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return false;
@@ -182,6 +223,92 @@ export function App() {
     };
   }, []);
 
+  const triggerDangerVibration = useCallback(() => {
+    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+      navigator.vibrate([450, 150, 450, 150, 650]);
+    }
+  }, []);
+
+  const refreshClimate = useCallback(
+    async (shouldLog = true) => {
+      setClimateLoading(true);
+      setClimateError(null);
+      try {
+        const lat = savedLocation?.latitude || 25.3176;
+        const lng = savedLocation?.longitude || 82.9739;
+        const city = savedLocation?.city || savedLocation?.ward || 'India Monitor';
+        const snap = await fetchLiveClimate({
+          latitude: lat,
+          longitude: lng,
+          city,
+          heatLimit,
+          coldLimit,
+          log: shouldLog,
+        });
+        setClimateSnapshot(snap);
+        if (snap.should_vibrate) {
+          const alertKey = `${snap.alert_level}:${snap.temperature_c}:${heatLimit}:${coldLimit}`;
+          if (lastVibratedKeyRef.current !== alertKey) {
+            lastVibratedKeyRef.current = alertKey;
+            setClimateBannerDismissed(false);
+            triggerDangerVibration();
+          }
+        }
+        const logs = await fetchClimateLogs();
+        setClimateLogs(logs);
+      } catch (err) {
+        setClimateError(err instanceof Error ? err.message : 'Unable to load live climate data.');
+      } finally {
+        setClimateLoading(false);
+      }
+    },
+    [savedLocation, heatLimit, coldLimit, triggerDangerVibration]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const lat = savedLocation?.latitude || 25.3176;
+    const lng = savedLocation?.longitude || 82.9739;
+    const city = savedLocation?.city || savedLocation?.ward || 'India Monitor';
+
+    void fetchLiveClimate({
+      latitude: lat,
+      longitude: lng,
+      city,
+      heatLimit,
+      coldLimit,
+      log: true,
+    })
+      .then((snap) => {
+        if (!active) return;
+        setClimateSnapshot(snap);
+        setClimateError(null);
+        if (snap.should_vibrate) {
+          const alertKey = `${snap.alert_level}:${snap.temperature_c}:${heatLimit}:${coldLimit}`;
+          if (lastVibratedKeyRef.current !== alertKey) {
+            lastVibratedKeyRef.current = alertKey;
+            setClimateBannerDismissed(false);
+            triggerDangerVibration();
+          }
+        }
+        return fetchClimateLogs();
+      })
+      .then((logs) => {
+        if (active && logs) setClimateLogs(logs);
+      })
+      .catch(() => {
+        // Ignore transient network errors on background poll
+      });
+
+    const id = window.setInterval(() => {
+      void refreshClimate(true);
+    }, 180000);
+    return () => {
+      active = false;
+      window.clearInterval(id);
+    };
+  }, [savedLocation, heatLimit, coldLimit, refreshClimate, triggerDangerVibration]);
+
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     const meta = document.querySelector('meta[name="theme-color"]');
@@ -251,6 +378,26 @@ export function App() {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              onClick={() => setShowClimateModal(true)}
+              className={`clay-btn inline-flex h-9 cursor-pointer items-center gap-1.5 px-2.5 text-xs font-bold ${
+                climateSnapshot?.should_vibrate
+                  ? 'border-red-500/50 text-red-600'
+                  : 'text-[var(--cl-ink)]'
+              }`}
+              title="Open Live Climate, AQI & School Ground Safety Window"
+            >
+              <Thermometer className="h-3.5 w-3.5 text-orange-500" />
+              <span>
+                {climateSnapshot ? `${climateSnapshot.temperature_c}°C` : 'Climate'}
+              </span>
+              {climateSnapshot && (
+                <span className="hidden rounded-md bg-[var(--cl-card-2)] px-1.5 py-0.5 font-mono text-[10px] sm:inline">
+                  AQI {climateSnapshot.aqi}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
               onClick={() => setTheme((prev) => (prev === 'light' ? 'dark' : 'light'))}
               className="clay-btn inline-flex h-9 w-9 cursor-pointer items-center justify-center text-[var(--cl-ink)]"
               title={theme === 'light' ? 'Switch to dusk mode' : 'Switch to daylight mode'}
@@ -268,6 +415,80 @@ export function App() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6">
+        {/* Severe Heat / Severe Cold / Hazardous AQI Vibration Alert Banner */}
+        {(testAlertBanner || (climateSnapshot?.should_vibrate && !climateBannerDismissed)) && (
+          <div className="mx-auto mb-4 max-w-2xl rounded-2xl border border-red-500/50 bg-gradient-to-r from-[#3a0d0d] via-[#5b1414] to-[#3a0d0d] p-4 text-white shadow-lg">
+            <div className="flex items-start gap-3">
+              {testAlertBanner?.kind === 'cold' || climateSnapshot?.alert_level === 'severe_cold' ? (
+                <Snowflake className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" />
+              ) : (
+                <Flame className="mt-0.5 h-5 w-5 shrink-0 text-amber-300" />
+              )}
+              <div className="flex-1">
+                <p className="font-mono text-[10px] font-bold tracking-wider text-red-200 uppercase">
+                  Severe Climate Alert · Phone Vibrated
+                </p>
+                <p className="font-display text-sm font-bold text-white">
+                  {testAlertBanner ? testAlertBanner.title : climateSnapshot?.alert_title}
+                </p>
+                <p className="mt-0.5 text-xs text-red-100/90">
+                  {testAlertBanner ? testAlertBanner.message : climateSnapshot?.ground_advisory}
+                </p>
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowClimateModal(true)}
+                    className="cursor-pointer rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-red-900"
+                  >
+                    Open Climate Window
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTestAlertBanner(null);
+                      setClimateBannerDismissed(true);
+                    }}
+                    className="cursor-pointer rounded-xl border border-white/25 bg-white/10 px-3 py-1.5 text-xs font-bold text-white"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Always-On Live Climate & Ground Safety Strip */}
+        <div className="mx-auto mb-4 max-w-2xl">
+          <button
+            type="button"
+            onClick={() => setShowClimateModal(true)}
+            className="clay-card flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition hover:border-[var(--cl-leaf)]/40"
+          >
+            <div className="flex items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600">
+                <Thermometer className="h-4.5 w-4.5" />
+              </div>
+              <div>
+                <p className="text-xs font-bold text-[var(--cl-ink)]">
+                  {climateSnapshot
+                    ? `${climateSnapshot.city}: ${climateSnapshot.temperature_c}°C (Feels ${climateSnapshot.apparent_temp_c}°C) · ${climateSnapshot.weather_label}`
+                    : 'All-Time Climate, AQI & School Ground Monitor'}
+                </p>
+                <p className="text-[11px] text-[var(--cl-ink-2)]">
+                  {climateSnapshot
+                    ? `AQI ${climateSnapshot.aqi} (${climateSnapshot.aqi_category}) · Wind ${climateSnapshot.wind_speed_kmh} km/h · Tap for forecast & logs`
+                    : 'Loading real-time weather, AQI & heat/cold alerts...'}
+                </p>
+              </div>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-lg bg-[var(--cl-card-2)] px-2 py-1 text-[10px] font-bold text-[var(--cl-leaf-strong)]">
+              <Wind className="h-3 w-3" />
+              Details
+            </span>
+          </button>
+        </div>
+
         <EmergencyRadarModal
           alerts={emergencyAlerts}
           savedLocation={savedLocation}
@@ -580,6 +801,54 @@ export function App() {
         currentLocation={savedLocation}
         onSave={handleSaveLocation}
         onClose={() => setShowLocationModal(false)}
+      />
+
+      {/* All-Time Climate, AQI & Severe Heat/Cold Monitor Window */}
+      <ClimateMonitorModal
+        isOpen={showClimateModal}
+        snapshot={climateSnapshot}
+        logs={climateLogs}
+        loading={climateLoading}
+        error={climateError}
+        heatLimit={heatLimit}
+        coldLimit={coldLimit}
+        onChangeHeatLimit={(next) => {
+          setHeatLimit(next);
+          try {
+            localStorage.setItem('civiclens_heat_limit_c', String(next));
+          } catch {
+            // Ignore
+          }
+        }}
+        onChangeColdLimit={(next) => {
+          setColdLimit(next);
+          try {
+            localStorage.setItem('civiclens_cold_limit_c', String(next));
+          } catch {
+            // Ignore
+          }
+        }}
+        onRefresh={() => void refreshClimate(true)}
+        onTestVibration={(kind) => {
+          triggerDangerVibration();
+          setTestAlertBanner(
+            kind === 'heat'
+              ? {
+                  kind: 'heat',
+                  title: `TEST SEVERE HEAT ALERT (≥ ${heatLimit}°C)`,
+                  message:
+                    'Severe heat threshold reached! Suspend outdoor school/ground activities and hydrate immediately.',
+                }
+              : {
+                  kind: 'cold',
+                  title: `TEST SEVERE COLD ALERT (≤ ${coldLimit}°C)`,
+                  message:
+                    'Severe cold wave threshold reached! Avoid prolonged outdoor ground exposure and wear thermal layers.',
+                }
+          );
+          setShowClimateModal(false);
+        }}
+        onClose={() => setShowClimateModal(false)}
       />
     </div>
   );
