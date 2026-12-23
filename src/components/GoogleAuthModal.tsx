@@ -17,8 +17,11 @@ declare global {
           initialize: (cfg: {
             client_id: string;
             callback: (res: { credential?: string }) => void;
+            auto_select?: boolean;
+            ux_mode?: 'popup' | 'redirect';
           }) => void;
           renderButton: (el: HTMLElement, opts: Record<string, unknown>) => void;
+          disableAutoSelect?: () => void;
         };
       };
     };
@@ -47,38 +50,77 @@ export function GoogleAuthModal({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [gsiStatus, setGsiStatus] = useState<'loading' | 'ready' | 'unavailable'>('loading');
 
   useEffect(() => {
-    if (!isOpen || session || !clientId || !gsiContainerRef.current) return;
-    if (!window.google?.accounts?.id) return;
+    if (!isOpen || session || !clientId) return;
 
-    try {
-      window.google.accounts.id.initialize({
-        client_id: clientId,
-        callback: async (res) => {
-          if (!res.credential) return;
-          setLoading(true);
-          setError(null);
-          try {
-            const newSession = await loginWithGoogleToken({ idToken: res.credential });
-            onSessionChanged(newSession);
-            onClose();
-          } catch (err) {
-            setError(err instanceof Error ? err.message : 'Google login failed.');
-          } finally {
-            setLoading(false);
-          }
-        },
-      });
-      gsiContainerRef.current.innerHTML = '';
-      window.google.accounts.id.renderButton(gsiContainerRef.current, {
-        theme: 'outline',
-        size: 'large',
-        width: 320,
-      });
-    } catch {
-      // GIS script not loaded yet
+    let cancelled = false;
+    let attempts = 0;
+
+    // Ensure Google Identity Services script exists
+    if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+      const s = document.createElement('script');
+      s.src = 'https://accounts.google.com/gsi/client';
+      s.async = true;
+      s.defer = true;
+      document.head.appendChild(s);
     }
+
+    const tryInitGsi = (): boolean => {
+      if (cancelled || !gsiContainerRef.current || !window.google?.accounts?.id) {
+        return false;
+      }
+      try {
+        window.google.accounts.id.initialize({
+          client_id: clientId,
+          ux_mode: 'popup',
+          callback: async (res) => {
+            if (!res.credential) return;
+            setLoading(true);
+            setError(null);
+            try {
+              const newSession = await loginWithGoogleToken({ idToken: res.credential });
+              onSessionChanged(newSession);
+              onClose();
+            } catch (err) {
+              setError(err instanceof Error ? err.message : 'Google login failed.');
+            } finally {
+              setLoading(false);
+            }
+          },
+        });
+        gsiContainerRef.current.innerHTML = '';
+        window.google.accounts.id.renderButton(gsiContainerRef.current, {
+          theme: 'filled_black',
+          size: 'large',
+          shape: 'rectangular',
+          text: 'continue_with',
+          width: 320,
+        });
+        setGsiStatus('ready');
+        return true;
+      } catch {
+        return false;
+      }
+    };
+
+    if (tryInitGsi()) return;
+
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      if (tryInitGsi()) {
+        window.clearInterval(timer);
+      } else if (attempts >= 30) {
+        window.clearInterval(timer);
+        if (!cancelled) setGsiStatus('unavailable');
+      }
+    }, 200);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
   }, [isOpen, session, clientId, onSessionChanged, onClose]);
 
   if (!isOpen) return null;
@@ -102,6 +144,11 @@ export function GoogleAuthModal({
   };
 
   const handleSignOut = () => {
+    try {
+      window.google?.accounts?.id?.disableAutoSelect?.();
+    } catch {
+      // Ignore
+    }
     clearAuthSession();
     onSessionChanged(null);
   };
@@ -170,6 +217,29 @@ export function GoogleAuthModal({
           </div>
         ) : (
           <div className="mt-5 space-y-4">
+            {clientId && (
+              <div className="space-y-2">
+                <div ref={gsiContainerRef} className="flex min-h-[44px] items-center justify-center" />
+                {gsiStatus === 'loading' && (
+                  <p className="text-center text-xs text-zinc-400">
+                    Loading Google Sign-In...
+                  </p>
+                )}
+                {gsiStatus === 'unavailable' && (
+                  <p className="text-center text-xs text-zinc-400">
+                    Google Sign-In unavailable offline or in this view. Use email &amp; password below.
+                  </p>
+                )}
+                <div className="flex items-center gap-3 pt-1">
+                  <div className="h-px flex-1 bg-white/10" />
+                  <span className="text-[11px] font-semibold tracking-wide text-zinc-400 uppercase">
+                    or continue with email
+                  </span>
+                  <div className="h-px flex-1 bg-white/10" />
+                </div>
+              </div>
+            )}
+
             {/* Mode Switcher */}
             <div className="neu-inset grid grid-cols-2 gap-1.5 p-1">
               <button
@@ -268,12 +338,6 @@ export function GoogleAuthModal({
                 )}
               </button>
             </form>
-
-            {clientId && (
-              <div className="border-t border-white/10 pt-3">
-                <div ref={gsiContainerRef} className="flex justify-center" />
-              </div>
-            )}
           </div>
         )}
       </div>

@@ -2,7 +2,11 @@ interface Env {
   DB: D1Database;
   GEMINI_API_KEY?: string;
   AUTH_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
 }
+
+const DEFAULT_GOOGLE_CLIENT_ID =
+  '581028925407-ltujkktdv6nnrkpfvbn0hpf6qd5jqeje.apps.googleusercontent.com';
 
 const VALID_STATUSES = new Set([
   'Draft',
@@ -491,7 +495,16 @@ export default {
           return json({ error: 'idToken or accessToken is required.' }, 400);
         }
 
-        let googleUser: { sub?: string; email?: string; name?: string; picture?: string } = {};
+        let googleUser: {
+          sub?: string;
+          email?: string;
+          email_verified?: boolean | string;
+          aud?: string;
+          name?: string;
+          picture?: string;
+        } = {};
+        const expectedClientId = (env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID).trim();
+
         if (body.idToken) {
           const verifyRes = await fetch(
             `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(body.idToken)}`
@@ -500,6 +513,16 @@ export default {
             return json({ error: 'Invalid Google ID token.' }, 401);
           }
           googleUser = (await verifyRes.json()) as typeof googleUser;
+          if (googleUser.aud && googleUser.aud !== expectedClientId) {
+            return json({ error: 'Google token audience mismatch for this app.' }, 401);
+          }
+          if (
+            googleUser.email_verified !== undefined &&
+            googleUser.email_verified !== true &&
+            googleUser.email_verified !== 'true'
+          ) {
+            return json({ error: 'Google account email is not verified.' }, 401);
+          }
         } else if (body.accessToken) {
           const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
             headers: { Authorization: `Bearer ${body.accessToken}` },
@@ -516,10 +539,10 @@ export default {
 
         const nowIso = new Date().toISOString();
         const existing = await env.DB.prepare(
-          `SELECT * FROM users WHERE google_sub = ?`
+          `SELECT * FROM users WHERE google_sub = ? OR LOWER(email) = LOWER(?) LIMIT 1`
         )
-          .bind(googleUser.sub)
-          .first<{ id: string; email: string; name: string; picture: string | null }>();
+          .bind(googleUser.sub, googleUser.email)
+          .first<{ id: string; google_sub?: string | null; email: string; name: string; picture: string | null }>();
 
         let userId = existing?.id;
         if (!userId) {
@@ -539,9 +562,10 @@ export default {
             .run();
         } else {
           await env.DB.prepare(
-            `UPDATE users SET name = ?, picture = ?, last_login_at = ? WHERE id = ?`
+            `UPDATE users SET google_sub = COALESCE(google_sub, ?), name = ?, picture = ?, last_login_at = ? WHERE id = ?`
           )
             .bind(
+              googleUser.sub,
               googleUser.name || existing?.name || 'Civic User',
               googleUser.picture || existing?.picture || null,
               nowIso,

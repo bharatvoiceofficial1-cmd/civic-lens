@@ -15,6 +15,8 @@ export interface AuthSession {
 
 const AUTH_SESSION_KEY = 'civiclens_auth_session_v1';
 const GOOGLE_CLIENT_ID_KEY = 'civiclens_google_client_id_v1';
+export const DEFAULT_GOOGLE_CLIENT_ID =
+  '581028925407-ltujkktdv6nnrkpfvbn0hpf6qd5jqeje.apps.googleusercontent.com';
 
 export function getGoogleClientId(): string {
   try {
@@ -23,7 +25,7 @@ export function getGoogleClientId(): string {
   } catch {
     // Ignore
   }
-  return (import.meta.env.VITE_GOOGLE_CLIENT_ID || '').trim();
+  return (import.meta.env.VITE_GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID).trim();
 }
 
 export function setGoogleClientId(clientId: string): void {
