@@ -79,6 +79,14 @@
   padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
 }
 
+/* Precision architectural grid inspired by Modal / Northflank / Lambda */
+.arch-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.04) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
 /* Smooth upward panel & scroll-reveal motion */
 @keyframes panelEnter {
   from {
@@ -290,33 +298,33 @@
 }
 
 .telegram-pop {
-  animation: telegramPop 10s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: telegramPop 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .telegram-fade-up {
   opacity: 0;
-  animation: telegramFadeUp 10s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: telegramFadeUp 1.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .telegram-fade-up-delay {
   opacity: 0;
-  animation: telegramFadeUp 10s cubic-bezier(0.22, 1, 0.36, 1) 0.55s forwards;
+  animation: telegramFadeUp 1.2s cubic-bezier(0.22, 1, 0.36, 1) 0.1s forwards;
 }
 
 .splash-ring-outer {
-  animation: splashRingPulse 4.6s cubic-bezier(0.22, 1, 0.36, 1) 0.3s infinite;
+  animation: splashRingPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.1s infinite;
 }
 
 .splash-ring-inner {
-  animation: splashRingPulse 4.6s cubic-bezier(0.22, 1, 0.36, 1) 1.1s infinite;
+  animation: splashRingPulse 2.4s cubic-bezier(0.22, 1, 0.36, 1) 0.35s infinite;
 }
 
 .splash-progress {
-  animation: splashProgress 10s linear forwards;
+  animation: splashProgress 1.2s linear forwards;
 }
 
 .splash-exit {
-  animation: splashExit 10s ease-in-out forwards;
+  animation: splashExit 1.2s ease-in-out forwards;
 }
 
 /* CivicLens Canopy & Dusk Adaptive Surfaces */

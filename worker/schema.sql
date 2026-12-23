@@ -79,3 +79,8 @@ INSERT OR IGNORE INTO municipal_authorities (id, city, state, authority_name, of
   (18, 'Bhopal', 'Madhya Pradesh', 'Bhopal Municipal Corporation (BMC)', 'https://bmconline.gov.in', 'bmc@mp.gov.in', '917552701000', 'BMC Citizen Helpline', '2026-12-01', 1),
   (19, 'Chandigarh', 'Chandigarh', 'Municipal Corporation Chandigarh (MCC)', 'https://mcchandigarh.gov.in', 'comm-mcc@chd.nic.in', '919915700018', 'MCC Citizen Grievance', '2026-12-01', 1),
   (20, 'Patna', 'Bihar', 'Patna Municipal Corporation (PMC)', 'https://www.pmc.bihar.gov.in', 'pmc-bihar@gov.in', '919264447449', 'PMC Civic Support', '2026-12-01', 1);
+
+CREATE INDEX IF NOT EXISTS idx_complaints_owner_created ON complaints(owner_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_complaints_map ON complaints(latitude, longitude, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_history_complaint ON complaint_status_history(complaint_id, id ASC);
+CREATE INDEX IF NOT EXISTS idx_users_email_lower ON users(lower(email));

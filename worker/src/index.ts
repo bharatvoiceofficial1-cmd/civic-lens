@@ -1,12 +1,19 @@
 interface Env {
   DB: D1Database;
   GEMINI_API_KEY?: string;
+  GEMINI_MODEL?: string;
   AUTH_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
 }
 
 const DEFAULT_GOOGLE_CLIENT_ID =
-  '581028925407-ltujkktdv6nnrkpfvbn0hpf6qd5jqeje.apps.googleusercontent.com';
+  '1052422014230-8m1n4qgfgmte4j70fl976n7lvd4kh7qp.apps.googleusercontent.com';
+
+const PRIMARY_GEMINI_MODEL = 'gemini-3.5-flash-lite';
+const FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+const MAX_IMAGE_BASE64_LENGTH = 6 * 1024 * 1024; // ~4.5 MB decoded
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 30; // 30 days
+const PBKDF2_ITERATIONS = 100_000;
 
 const VALID_STATUSES = new Set([
   'Draft',
@@ -18,6 +25,10 @@ const VALID_STATUSES = new Set([
   'Resolved',
   'Rejected',
 ]);
+
+// ============================================================================
+// Prompts
+// ============================================================================
 
 const SYSTEM_PROMPT = `You are an open-ended Civic Issue Analysis & Grievance Drafting AI for CivicLens AI.
 
@@ -140,119 +151,6 @@ Return ONLY valid JSON matching this exact schema:
   "amazon_search_query": "Best search query for Amazon"
 }`;
 
-function corsHeaders() {
-  return {
-    'Access-Control-Allow-Origin': '*',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
-    'Access-Control-Allow-Headers':
-      'Content-Type, Authorization, X-CivicLens-Device-Id, X-CivicLens-Client',
-    'Access-Control-Max-Age': '86400',
-  };
-}
-
-async function resolveOwnerIdentifiers(
-  request: Request,
-  env: Env
-): Promise<{ primaryOwnerId: string | null; allowedOwnerIds: string[] }> {
-  const allowedOwnerIds: string[] = [];
-  let userOwnerId: string | null = null;
-  let deviceOwnerId: string | null = null;
-
-  const authHeader = request.headers.get('Authorization') || '';
-  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (token) {
-    const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
-    const payload = await verifySessionToken(token, secret);
-    if (payload && typeof payload.sub === 'string' && payload.sub.trim()) {
-      userOwnerId = `user:${payload.sub.trim()}`;
-      allowedOwnerIds.push(userOwnerId);
-    }
-  }
-
-  const rawDeviceId = (request.headers.get('X-CivicLens-Device-Id') || '').trim();
-  if (rawDeviceId && rawDeviceId.length >= 8 && rawDeviceId.length <= 128) {
-    deviceOwnerId = `device:${rawDeviceId}`;
-    allowedOwnerIds.push(deviceOwnerId);
-  }
-
-  return {
-    primaryOwnerId: userOwnerId || deviceOwnerId,
-    allowedOwnerIds,
-  };
-}
-
-async function signSessionToken(payload: Record<string, unknown>, secret: string): Promise<string> {
-  const headerB64 = btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-  const payloadB64 = btoa(JSON.stringify(payload))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-  const data = `${headerB64}.${payloadB64}`;
-  const key = await crypto.subtle.importKey(
-    'raw',
-    new TextEncoder().encode(secret),
-    { name: 'HMAC', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
-  const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data));
-  const sigB64 = btoa(String.fromCharCode(...new Uint8Array(sig)))
-    .replace(/\+/g, '-')
-    .replace(/\//g, '_')
-    .replace(/=+$/, '');
-  return `${data}.${sigB64}`;
-}
-
-async function verifySessionToken(
-  token: string,
-  secret: string
-): Promise<Record<string, unknown> | null> {
-  try {
-    const parts = token.split('.');
-    if (parts.length !== 3) return null;
-    const [headerB64, payloadB64, sigB64] = parts;
-    const data = `${headerB64}.${payloadB64}`;
-    const key = await crypto.subtle.importKey(
-      'raw',
-      new TextEncoder().encode(secret),
-      { name: 'HMAC', hash: 'SHA-256' },
-      false,
-      ['verify']
-    );
-    const sigBytes = Uint8Array.from(
-      atob(sigB64.replace(/-/g, '+').replace(/_/g, '/')),
-      (c) => c.charCodeAt(0)
-    );
-    const valid = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(data));
-    if (!valid) return null;
-    const payloadJson = atob(payloadB64.replace(/-/g, '+').replace(/_/g, '/'));
-    const parsed = JSON.parse(payloadJson) as Record<string, unknown>;
-    if (typeof parsed.exp === 'number' && Date.now() > parsed.exp) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-async function hashPassword(password: string, salt: string): Promise<string> {
-  const data = new TextEncoder().encode(`${salt}:${password}`);
-  const digest = await crypto.subtle.digest('SHA-256', data);
-  const hex = Array.from(new Uint8Array(digest))
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
-  return `${salt}$${hex}`;
-}
-
-async function verifyPassword(password: string, stored: string): Promise<boolean> {
-  const [salt] = stored.split('$');
-  if (!salt) return false;
-  const computed = await hashPassword(password, salt);
-  return computed === stored;
-}
-
 const FOOD_FSSAI_SYSTEM_PROMPT = `You are a Packaged Food & FSSAI Label Inspector inside CivicLens.
 
 You will receive:
@@ -288,6 +186,320 @@ Return ONLY valid JSON matching this exact schema:
   "child_safety_note": "Practical note for children/families"
 }`;
 
+// ============================================================================
+// Isolate-level caches & lightweight rate limiter
+// ============================================================================
+
+let emergencyTablesReady: Promise<void> | null = null;
+let climateTableReady: Promise<void> | null = null;
+let municipalitiesCache: { rows: Array<Record<string, unknown>>; expiresAt: number } | null = null;
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(key: string, maxRequests: number, windowMs: number): boolean {
+  const now = Date.now();
+  if (rateBuckets.size > 2000) {
+    for (const [k, v] of rateBuckets) {
+      if (now > v.resetAt) rateBuckets.delete(k);
+    }
+  }
+  const bucket = rateBuckets.get(key);
+  if (!bucket || now > bucket.resetAt) {
+    rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+    return true;
+  }
+  if (bucket.count >= maxRequests) return false;
+  bucket.count += 1;
+  return true;
+}
+
+function getClientIp(request: Request): string {
+  return request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || 'unknown';
+}
+
+// ============================================================================
+// Response & security helpers
+// ============================================================================
+
+function securityHeaders(): Record<string, string> {
+  return {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'strict-origin-when-cross-origin',
+    'X-Frame-Options': 'DENY',
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+  };
+}
+
+function corsHeaders(): Record<string, string> {
+  return {
+    'Access-Control-Allow-Origin': '*',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, DELETE, OPTIONS',
+    'Access-Control-Allow-Headers':
+      'Content-Type, Authorization, X-CivicLens-Device-Id, X-CivicLens-Client',
+    'Access-Control-Max-Age': '86400',
+  };
+}
+
+function json(data: unknown, status = 200, extraHeaders?: Record<string, string>): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...corsHeaders(),
+      ...securityHeaders(),
+      ...(extraHeaders || {}),
+    },
+  });
+}
+
+function logEvent(level: 'info' | 'warn' | 'error', event: string, meta?: Record<string, unknown>) {
+  const payload = JSON.stringify({
+    level,
+    event,
+    ts: new Date().toISOString(),
+    ...(meta || {}),
+  });
+  if (level === 'error') console.error(payload);
+  else if (level === 'warn') console.warn(payload);
+  else console.log(payload);
+}
+
+function getAuthSecret(env: Env): string | null {
+  const secret = env.AUTH_SECRET?.trim();
+  if (secret && secret.length >= 16) return secret;
+  return null;
+}
+
+function getAllowedGoogleClientIds(env: Env): string[] {
+  const raw = (env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID).trim();
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function isValidLatLng(lat: number, lng: number): boolean {
+  return (
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180
+  );
+}
+
+function sanitizeImageBase64(raw: string | undefined): { data: string } | { error: string } {
+  if (!raw || typeof raw !== 'string') {
+    return { error: 'imageBase64 is required.' };
+  }
+  if (raw.length > MAX_IMAGE_BASE64_LENGTH) {
+    return { error: 'Image is too large. Please upload a smaller photo (under 4 MB).' };
+  }
+  const clean = raw.includes(',') ? raw.split(',')[1] : raw;
+  if (!clean || clean.length < 32) {
+    return { error: 'Uploaded image is empty or invalid.' };
+  }
+  return { data: clean };
+}
+
+function constantTimeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) {
+    diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+function base64UrlEncode(input: string | Uint8Array): string {
+  const bytes = typeof input === 'string' ? new TextEncoder().encode(input) : input;
+  let binary = '';
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function base64UrlDecode(input: string): Uint8Array {
+  const padded = input.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(input.length / 4) * 4, '=');
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+function randomHex(byteLength = 16): string {
+  const bytes = new Uint8Array(byteLength);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+function makeId(prefix: string, randLen = 6): string {
+  const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const rand = randomHex(randLen).slice(0, randLen).toUpperCase();
+  return `${prefix}-${datePart}-${rand}`;
+}
+
+// ============================================================================
+// Auth: JWT & Password Hashing (PBKDF2 with legacy SHA-256 upgrade)
+// ============================================================================
+
+async function signSessionToken(payload: Record<string, unknown>, secret: string): Promise<string> {
+  const headerB64 = base64UrlEncode(JSON.stringify({ alg: 'HS256', typ: 'JWT' }));
+  const payloadB64 = base64UrlEncode(JSON.stringify(payload));
+  const data = `${headerB64}.${payloadB64}`;
+  const key = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  );
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(data)));
+  return `${data}.${base64UrlEncode(sig)}`;
+}
+
+async function verifySessionToken(
+  token: string,
+  secret: string
+): Promise<Record<string, unknown> | null> {
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return null;
+    const [headerB64, payloadB64, sigB64] = parts;
+    const data = `${headerB64}.${payloadB64}`;
+    const key = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(secret),
+      { name: 'HMAC', hash: 'SHA-256' },
+      false,
+      ['verify']
+    );
+    const sigBytes = base64UrlDecode(sigB64);
+    const valid = await crypto.subtle.verify('HMAC', key, sigBytes, new TextEncoder().encode(data));
+    if (!valid) return null;
+    const payloadJson = new TextDecoder().decode(base64UrlDecode(payloadB64));
+    const parsed = JSON.parse(payloadJson) as Record<string, unknown>;
+    if (typeof parsed.exp === 'number' && Date.now() > parsed.exp) return null;
+    if (typeof parsed.sub !== 'string' || !parsed.sub.trim()) return null;
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+async function hashPassword(password: string, saltHex?: string): Promise<string> {
+  const salt = saltHex || randomHex(16);
+  const baseKey = await crypto.subtle.importKey(
+    'raw',
+    new TextEncoder().encode(password),
+    'PBKDF2',
+    false,
+    ['deriveBits']
+  );
+  const derived = await crypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      salt: new TextEncoder().encode(salt),
+      iterations: PBKDF2_ITERATIONS,
+      hash: 'SHA-256',
+    },
+    baseKey,
+    256
+  );
+  const hex = Array.from(new Uint8Array(derived))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  return `pbkdf2$${PBKDF2_ITERATIONS}$${salt}$${hex}`;
+}
+
+async function verifyPassword(
+  password: string,
+  stored: string
+): Promise<{ valid: boolean; needsUpgrade: boolean }> {
+  if (stored.startsWith('pbkdf2$')) {
+    const [, iterStr, salt, expectedHex] = stored.split('$');
+    const iterations = Number(iterStr);
+    if (!salt || !expectedHex || !Number.isFinite(iterations) || iterations < 10_000) {
+      return { valid: false, needsUpgrade: false };
+    }
+    const baseKey = await crypto.subtle.importKey(
+      'raw',
+      new TextEncoder().encode(password),
+      'PBKDF2',
+      false,
+      ['deriveBits']
+    );
+    const derived = await crypto.subtle.deriveBits(
+      {
+        name: 'PBKDF2',
+        salt: new TextEncoder().encode(salt),
+        iterations,
+        hash: 'SHA-256',
+      },
+      baseKey,
+      256
+    );
+    const actualHex = Array.from(new Uint8Array(derived))
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    return { valid: constantTimeEqual(actualHex, expectedHex), needsUpgrade: false };
+  }
+
+  // Legacy SHA-256 salt$hex format — verify and transparently upgrade to PBKDF2
+  const [salt, expectedHex] = stored.split('$');
+  if (!salt || !expectedHex) return { valid: false, needsUpgrade: false };
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${password}`));
+  const actualHex = Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+  const valid = constantTimeEqual(actualHex, expectedHex);
+  return { valid, needsUpgrade: valid };
+}
+
+async function resolveOwnerIdentifiers(
+  request: Request,
+  env: Env
+): Promise<{ primaryOwnerId: string | null; userId: string | null; allowedOwnerIds: string[] }> {
+  const allowedOwnerIds: string[] = [];
+  let userId: string | null = null;
+  let userOwnerId: string | null = null;
+  let deviceOwnerId: string | null = null;
+
+  const authHeader = request.headers.get('Authorization') || '';
+  const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const secret = getAuthSecret(env);
+  if (token && secret) {
+    const payload = await verifySessionToken(token, secret);
+    if (payload && typeof payload.sub === 'string' && payload.sub.trim()) {
+      userId = payload.sub.trim();
+      userOwnerId = `user:${userId}`;
+      allowedOwnerIds.push(userOwnerId);
+    }
+  }
+
+  const rawDeviceId = (request.headers.get('X-CivicLens-Device-Id') || '').trim();
+  if (rawDeviceId && /^[a-zA-Z0-9._-]{8,128}$/.test(rawDeviceId)) {
+    deviceOwnerId = `device:${rawDeviceId}`;
+    allowedOwnerIds.push(deviceOwnerId);
+  }
+
+  return {
+    primaryOwnerId: userOwnerId || deviceOwnerId,
+    userId,
+    allowedOwnerIds,
+  };
+}
+
+// ============================================================================
+// Gemini helper (fast, resilient, no duplicated boilerplate)
+// ============================================================================
+
 function parseModelJson<T = Record<string, unknown>>(rawText: string): T {
   const stripped = rawText
     .trim()
@@ -302,78 +514,261 @@ function parseModelJson<T = Record<string, unknown>>(rawText: string): T {
     if (start >= 0 && end > start) {
       return JSON.parse(stripped.slice(start, end + 1)) as T;
     }
-    throw new Error('Model returned invalid JSON.');
+    throw new Error('AI returned invalid structured JSON.');
   }
 }
 
-function json(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json',
-      ...corsHeaders(),
-    },
-  });
+async function callGeminiJson<T = Record<string, unknown>>(params: {
+  env: Env;
+  systemPrompt: string;
+  parts: Array<Record<string, unknown>>;
+  maxOutputTokens?: number;
+}): Promise<{ ok: true; data: T } | { ok: false; status: number; error: string }> {
+  const apiKey = params.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'AI analysis service is not configured on the server yet.',
+    };
+  }
+
+  const preferred = params.env.GEMINI_MODEL?.trim() || PRIMARY_GEMINI_MODEL;
+  const models = preferred === FALLBACK_GEMINI_MODEL ? [preferred] : [preferred, FALLBACK_GEMINI_MODEL];
+
+  let lastStatus = 502;
+  let lastError = 'AI service is temporarily unavailable. Please try again shortly.';
+
+  for (const model of models) {
+    const generationConfig: Record<string, unknown> = {
+      responseMimeType: 'application/json',
+      temperature: 0.15,
+      maxOutputTokens: params.maxOutputTokens ?? 1024,
+    };
+    if (model.startsWith('gemini-2.5-')) {
+      generationConfig.thinkingConfig = { thinkingBudget: 0 };
+    }
+
+    try {
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: AbortSignal.timeout(25_000),
+          body: JSON.stringify({
+            system_instruction: { parts: [{ text: params.systemPrompt }] },
+            contents: [{ role: 'user', parts: params.parts }],
+            generationConfig,
+          }),
+        }
+      );
+
+      if (geminiRes.ok) {
+        const payload = (await geminiRes.json()) as {
+          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        };
+        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) {
+          lastStatus = 502;
+          lastError = 'AI returned an empty response. Please try again with a clearer photo.';
+          continue;
+        }
+        return { ok: true, data: parseModelJson<T>(rawText) };
+      }
+
+      const detail = (await geminiRes.text()).slice(0, 400);
+      logEvent('error', 'gemini_upstream_error', { model, status: geminiRes.status, detail });
+
+      if (geminiRes.status === 404 && model !== models[models.length - 1]) {
+        continue;
+      }
+
+      if (geminiRes.status === 401 || geminiRes.status === 403) {
+        return {
+          ok: false,
+          status: 503,
+          error: 'AI API key is currently inactive or suspended. Please update GEMINI_API_KEY on the backend.',
+        };
+      }
+      if (geminiRes.status === 429) {
+        return {
+          ok: false,
+          status: 429,
+          error: 'AI service is busy right now (rate limit). Please retry in a few seconds.',
+        };
+      }
+      lastStatus = 502;
+      lastError = 'AI analysis failed temporarily. Please retry or use Manual Entry.';
+    } catch (err) {
+      logEvent('error', 'gemini_fetch_exception', {
+        model,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      lastStatus = 504;
+      lastError = 'AI analysis timed out. Please retry with a smaller or clearer image.';
+    }
+  }
+
+  return { ok: false, status: lastStatus, error: lastError };
 }
 
-async function ensureEmergencyTables(db: D1Database): Promise<void> {
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS emergency_alerts (
-        id TEXT PRIMARY KEY,
-        reporter_owner_id TEXT NOT NULL,
-        reporter_name TEXT NOT NULL,
-        title TEXT NOT NULL,
-        category TEXT NOT NULL,
-        description TEXT NOT NULL,
-        severity TEXT NOT NULL,
-        latitude REAL NOT NULL,
-        longitude REAL NOT NULL,
-        address TEXT NOT NULL,
-        ward TEXT NOT NULL,
-        city TEXT NOT NULL,
-        state TEXT NOT NULL,
-        image_data TEXT NOT NULL,
-        status TEXT NOT NULL DEFAULT 'active',
-        created_at TEXT NOT NULL
-      )`
-    )
-    .run();
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS emergency_responses (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        alert_id TEXT NOT NULL,
-        responder_owner_id TEXT NOT NULL,
-        responder_name TEXT NOT NULL,
-        action TEXT NOT NULL,
-        latitude REAL,
-        longitude REAL,
-        updated_at TEXT NOT NULL,
-        UNIQUE(alert_id, responder_owner_id)
-      )`
-    )
-    .run();
+// ============================================================================
+// Database initialization (cached once per Worker isolate)
+// ============================================================================
+
+function ensureEmergencyTables(db: D1Database): Promise<void> {
+  if (!emergencyTablesReady) {
+    emergencyTablesReady = (async () => {
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS emergency_alerts (
+            id TEXT PRIMARY KEY,
+            reporter_owner_id TEXT NOT NULL,
+            reporter_name TEXT NOT NULL,
+            title TEXT NOT NULL,
+            category TEXT NOT NULL,
+            description TEXT NOT NULL,
+            severity TEXT NOT NULL,
+            latitude REAL NOT NULL,
+            longitude REAL NOT NULL,
+            address TEXT NOT NULL,
+            ward TEXT NOT NULL,
+            city TEXT NOT NULL,
+            state TEXT NOT NULL,
+            image_data TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            created_at TEXT NOT NULL
+          )`
+        )
+        .run();
+      await db
+        .prepare(
+          `CREATE TABLE IF NOT EXISTS emergency_responses (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            alert_id TEXT NOT NULL,
+            responder_owner_id TEXT NOT NULL,
+            responder_name TEXT NOT NULL,
+            action TEXT NOT NULL,
+            latitude REAL,
+            longitude REAL,
+            updated_at TEXT NOT NULL,
+            UNIQUE(alert_id, responder_owner_id)
+          )`
+        )
+        .run();
+    })().catch((err) => {
+      emergencyTablesReady = null;
+      throw err;
+    });
+  }
+  return emergencyTablesReady;
 }
+
+function ensureClimateTable(db: D1Database): Promise<void> {
+  if (!climateTableReady) {
+    climateTableReady = db
+      .prepare(
+        `CREATE TABLE IF NOT EXISTS climate_logs (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          owner_id TEXT NOT NULL,
+          city TEXT NOT NULL,
+          latitude REAL NOT NULL,
+          longitude REAL NOT NULL,
+          temperature_c REAL NOT NULL,
+          apparent_temp_c REAL NOT NULL,
+          humidity INTEGER NOT NULL,
+          wind_speed_kmh REAL NOT NULL,
+          weather_label TEXT NOT NULL,
+          aqi INTEGER NOT NULL,
+          aqi_category TEXT NOT NULL,
+          alert_level TEXT NOT NULL,
+          alert_reason TEXT,
+          logged_at TEXT NOT NULL
+        )`
+      )
+      .run()
+      .then(() => undefined)
+      .catch((err) => {
+        climateTableReady = null;
+        throw err;
+      });
+  }
+  return climateTableReady;
+}
+
+async function getMunicipalAuthorities(db: D1Database): Promise<Array<Record<string, unknown>>> {
+  const now = Date.now();
+  if (municipalitiesCache && now < municipalitiesCache.expiresAt) {
+    return municipalitiesCache.rows;
+  }
+  const allRows = await db
+    .prepare(`SELECT * FROM municipal_authorities WHERE is_verified = 1`)
+    .all<Record<string, unknown>>();
+  const rows = allRows.results || [];
+  municipalitiesCache = { rows, expiresAt: now + 1000 * 60 * 15 };
+  return rows;
+}
+
+function wmoLabel(code: number): string {
+  if (code === 0) return 'Clear Sky';
+  if (code === 1 || code === 2) return 'Partly Cloudy';
+  if (code === 3) return 'Overcast';
+  if (code === 45 || code === 48) return 'Fog / Haze';
+  if (code >= 51 && code <= 57) return 'Drizzle';
+  if (code >= 61 && code <= 67) return 'Rain';
+  if (code >= 71 && code <= 77) return 'Snow / Frost';
+  if (code >= 80 && code <= 82) return 'Rain Showers';
+  if (code >= 95) return 'Thunderstorm';
+  return 'Variable';
+}
+
+// ============================================================================
+// Worker entrypoint
+// ============================================================================
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     if (request.method === 'OPTIONS') {
-      return new Response(null, { status: 204, headers: corsHeaders() });
+      return new Response(null, { status: 204, headers: { ...corsHeaders(), ...securityHeaders() } });
     }
 
     const url = new URL(request.url);
     const path = url.pathname;
+    const ip = getClientIp(request);
 
     try {
+      // Root & health
+      if (request.method === 'GET' && path === '/') {
+        return json({
+          service: 'civiclens-api',
+          status: 'online',
+          version: '2.0.0',
+          endpoints: ['/api/health', '/api/auth/config', '/api/municipalities/lookup', '/api/map/issues'],
+        });
+      }
+
       if (request.method === 'GET' && path === '/api/health') {
         return json({
           ok: true,
           service: 'civiclens-api',
+          version: '2.0.0',
           clients: ['android', 'web'],
           aiConfigured: Boolean(env.GEMINI_API_KEY?.trim()),
+          authConfigured: Boolean(getAuthSecret(env)),
+          googleAuthConfigured: getAllowedGoogleClientIds(env).length > 0,
+          model: env.GEMINI_MODEL?.trim() || PRIMARY_GEMINI_MODEL,
           timestamp: new Date().toISOString(),
         });
+      }
+
+      if (request.method === 'GET' && path === '/api/auth/config') {
+        const ids = getAllowedGoogleClientIds(env);
+        return json(
+          { googleClientId: ids[0] || DEFAULT_GOOGLE_CLIENT_ID },
+          200,
+          { 'Cache-Control': 'public, max-age=300' }
+        );
       }
 
       if (request.method === 'GET' && path === '/download/apk') {
@@ -381,13 +776,13 @@ export default {
           'https://github.com/bharatvoiceofficial1-cmd/civic-lens/releases/download/latest-apk/CivicLens-AI-debug.apk';
         const apkRes = await fetch(releaseUrl, {
           redirect: 'follow',
-          headers: { 'User-Agent': 'CivicLens-API/1.0' },
+          headers: { 'User-Agent': 'CivicLens-API/2.0' },
           cf: { cacheTtl: 300, cacheEverything: true },
         });
         if (!apkRes.ok || !apkRes.body) {
           return json({ error: 'Latest APK is temporarily unavailable.' }, 502);
         }
-        const headers = new Headers(corsHeaders());
+        const headers = new Headers({ ...corsHeaders(), ...securityHeaders() });
         headers.set('Content-Type', 'application/vnd.android.package-archive');
         headers.set('Content-Disposition', 'attachment; filename="CivicLens-debug.apk"');
         headers.set('Cache-Control', 'public, max-age=300');
@@ -396,46 +791,56 @@ export default {
         return new Response(apkRes.body, { status: 200, headers });
       }
 
+      // ======================================================================
+      // Auth routes
+      // ======================================================================
+
       if (request.method === 'POST' && path === '/api/auth/register') {
-        const body = (await request.json()) as {
+        if (!checkRateLimit(`auth:reg:${ip}`, 12, 60_000)) {
+          return json({ error: 'Too many sign-up attempts. Please wait a minute.' }, 429);
+        }
+        const secret = getAuthSecret(env);
+        if (!secret) {
+          logEvent('error', 'missing_auth_secret');
+          return json({ error: 'Authentication service is temporarily unavailable.' }, 503);
+        }
+
+        const body = (await request.json().catch(() => ({}))) as {
           name?: string;
           email?: string;
           password?: string;
         };
-        const name = (body.name || '').trim();
+        const name = (body.name || '').trim().slice(0, 80);
         const email = (body.email || '').trim().toLowerCase();
-        const password = body.password || '';
+        const password = typeof body.password === 'string' ? body.password : '';
 
-        if (!name || !email || !email.includes('@')) {
-          return json({ error: 'Valid name and email are required.' }, 400);
+        if (!name || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+          return json({ error: 'Please enter a valid name and email address.' }, 400);
         }
-        if (password.length < 6) {
-          return json({ error: 'Password must be at least 6 characters.' }, 400);
+        if (password.length < 6 || password.length > 128) {
+          return json({ error: 'Password must be between 6 and 128 characters.' }, 400);
         }
 
-        const existing = await env.DB.prepare(
-          `SELECT id FROM users WHERE lower(email) = ?`
-        )
+        const existing = await env.DB.prepare(`SELECT id FROM users WHERE lower(email) = ?`)
           .bind(email)
           .first();
         if (existing) {
           return json({ error: 'An account with this email already exists. Please log in.' }, 409);
         }
 
-        const userId = `USR-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
-        const salt = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
-        const passwordHash = await hashPassword(password, salt);
+        const userId = `USR-${randomHex(6).toUpperCase()}`;
+        const passwordHash = await hashPassword(password);
         const nowIso = new Date().toISOString();
 
         await env.DB.prepare(
-          `INSERT INTO users (id, google_sub, email, name, picture, password_hash, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO users (id, google_sub, email, name, picture, password_hash, created_at, last_login_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
         )
           .bind(userId, `email:${email}`, email, name, null, passwordHash, nowIso, nowIso)
           .run();
 
-        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
         const token = await signSessionToken(
-          { sub: userId, email, name, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 },
+          { sub: userId, email, name, exp: Date.now() + SESSION_TTL_MS },
           secret
         );
 
@@ -443,16 +848,28 @@ export default {
       }
 
       if (request.method === 'POST' && path === '/api/auth/login') {
-        const body = (await request.json()) as { email?: string; password?: string };
+        if (!checkRateLimit(`auth:login:${ip}`, 20, 60_000)) {
+          return json({ error: 'Too many login attempts. Please wait a minute.' }, 429);
+        }
+        const secret = getAuthSecret(env);
+        if (!secret) {
+          logEvent('error', 'missing_auth_secret');
+          return json({ error: 'Authentication service is temporarily unavailable.' }, 503);
+        }
+
+        const body = (await request.json().catch(() => ({}))) as {
+          email?: string;
+          password?: string;
+        };
         const email = (body.email || '').trim().toLowerCase();
-        const password = body.password || '';
+        const password = typeof body.password === 'string' ? body.password : '';
 
         if (!email || !password) {
           return json({ error: 'Email and password are required.' }, 400);
         }
 
         const row = await env.DB.prepare(
-          `SELECT * FROM users WHERE lower(email) = ? LIMIT 1`
+          `SELECT id, email, name, picture, password_hash FROM users WHERE lower(email) = ? LIMIT 1`
         )
           .bind(email)
           .first<{
@@ -463,23 +880,35 @@ export default {
             password_hash: string | null;
           }>();
 
-        if (!row || !row.password_hash) {
+        if (!row) {
           return json({ error: 'Invalid email or password.' }, 401);
         }
+        if (!row.password_hash) {
+          return json(
+            { error: 'This account uses Google Sign-In. Please click "Continue with Google".' },
+            401
+          );
+        }
 
-        const valid = await verifyPassword(password, row.password_hash);
-        if (!valid) {
+        const check = await verifyPassword(password, row.password_hash);
+        if (!check.valid) {
           return json({ error: 'Invalid email or password.' }, 401);
         }
 
         const nowIso = new Date().toISOString();
-        await env.DB.prepare(`UPDATE users SET last_login_at = ? WHERE id = ?`)
-          .bind(nowIso, row.id)
-          .run();
+        if (check.needsUpgrade) {
+          const upgradedHash = await hashPassword(password);
+          await env.DB.prepare(`UPDATE users SET password_hash = ?, last_login_at = ? WHERE id = ?`)
+            .bind(upgradedHash, nowIso, row.id)
+            .run();
+        } else {
+          await env.DB.prepare(`UPDATE users SET last_login_at = ? WHERE id = ?`)
+            .bind(nowIso, row.id)
+            .run();
+        }
 
-        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
         const token = await signSessionToken(
-          { sub: row.id, email: row.email, name: row.name, exp: Date.now() + 1000 * 60 * 60 * 24 * 30 },
+          { sub: row.id, email: row.email, name: row.name, exp: Date.now() + SESSION_TTL_MS },
           secret
         );
 
@@ -490,83 +919,116 @@ export default {
       }
 
       if (request.method === 'POST' && path === '/api/auth/google') {
-        const body = (await request.json()) as { idToken?: string; accessToken?: string };
-        if (!body.idToken && !body.accessToken) {
-          return json({ error: 'idToken or accessToken is required.' }, 400);
+        if (!checkRateLimit(`auth:google:${ip}`, 20, 60_000)) {
+          return json({ error: 'Too many sign-in attempts. Please wait a minute.' }, 429);
+        }
+        const secret = getAuthSecret(env);
+        if (!secret) {
+          logEvent('error', 'missing_auth_secret');
+          return json({ error: 'Authentication service is temporarily unavailable.' }, 503);
         }
 
+        const body = (await request.json().catch(() => ({}))) as {
+          idToken?: string;
+          accessToken?: string;
+        };
+        if (!body.idToken && !body.accessToken) {
+          return json({ error: 'Google token is required.' }, 400);
+        }
+
+        const allowedClientIds = getAllowedGoogleClientIds(env);
         let googleUser: {
           sub?: string;
           email?: string;
           email_verified?: boolean | string;
           aud?: string;
+          azp?: string;
+          exp?: string | number;
           name?: string;
           picture?: string;
         } = {};
-        const expectedClientId = (env.GOOGLE_CLIENT_ID || DEFAULT_GOOGLE_CLIENT_ID).trim();
 
         if (body.idToken) {
           const verifyRes = await fetch(
-            `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(body.idToken)}`
+            `https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(body.idToken)}`,
+            { signal: AbortSignal.timeout(10_000) }
           );
           if (!verifyRes.ok) {
-            return json({ error: 'Invalid Google ID token.' }, 401);
+            return json({ error: 'Invalid or expired Google ID token.' }, 401);
           }
           googleUser = (await verifyRes.json()) as typeof googleUser;
-          if (googleUser.aud && googleUser.aud !== expectedClientId) {
-            return json({ error: 'Google token audience mismatch for this app.' }, 401);
+
+          const expSec = Number(googleUser.exp);
+          if (Number.isFinite(expSec) && Date.now() > expSec * 1000) {
+            return json({ error: 'Google sign-in token has expired. Please try again.' }, 401);
           }
-          if (
-            googleUser.email_verified !== undefined &&
-            googleUser.email_verified !== true &&
-            googleUser.email_verified !== 'true'
-          ) {
+
+          const tokenAud = (googleUser.aud || '').trim();
+          if (allowedClientIds.length > 0 && !allowedClientIds.includes(tokenAud)) {
+            logEvent('warn', 'google_aud_mismatch', { received: tokenAud });
+            return json({ error: 'Google sign-in client ID mismatch. Please refresh the app.' }, 401);
+          }
+          if (googleUser.email_verified !== true && googleUser.email_verified !== 'true') {
             return json({ error: 'Google account email is not verified.' }, 401);
           }
         } else if (body.accessToken) {
-          const infoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-            headers: { Authorization: `Bearer ${body.accessToken}` },
-          });
-          if (!infoRes.ok) {
-            return json({ error: 'Invalid Google access token.' }, 401);
+          const [tokenInfoRes, infoRes] = await Promise.all([
+            fetch(
+              `https://oauth2.googleapis.com/tokeninfo?access_token=${encodeURIComponent(body.accessToken)}`,
+              { signal: AbortSignal.timeout(10_000) }
+            ),
+            fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+              headers: { Authorization: `Bearer ${body.accessToken}` },
+              signal: AbortSignal.timeout(10_000),
+            }),
+          ]);
+          if (!tokenInfoRes.ok || !infoRes.ok) {
+            return json({ error: 'Invalid or expired Google access token.' }, 401);
+          }
+          const tokenMeta = (await tokenInfoRes.json()) as { aud?: string; azp?: string; email_verified?: boolean | string };
+          const tokenAud = (tokenMeta.aud || tokenMeta.azp || '').trim();
+          if (allowedClientIds.length > 0 && tokenAud && !allowedClientIds.includes(tokenAud)) {
+            return json({ error: 'Google access token audience mismatch.' }, 401);
           }
           googleUser = (await infoRes.json()) as typeof googleUser;
+          if (googleUser.email_verified !== true && googleUser.email_verified !== 'true') {
+            return json({ error: 'Google account email is not verified.' }, 401);
+          }
         }
 
-        if (!googleUser.sub || !googleUser.email) {
-          return json({ error: 'Google account did not return verified email.' }, 401);
+        const email = (googleUser.email || '').trim().toLowerCase();
+        if (!googleUser.sub || !email) {
+          return json({ error: 'Google account did not return a verified email.' }, 401);
         }
 
         const nowIso = new Date().toISOString();
+        const displayName = (googleUser.name || email.split('@')[0]).trim().slice(0, 80);
         const existing = await env.DB.prepare(
-          `SELECT * FROM users WHERE google_sub = ? OR LOWER(email) = LOWER(?) LIMIT 1`
+          `SELECT id, google_sub, email, name, picture FROM users WHERE google_sub = ? OR lower(email) = ? LIMIT 1`
         )
-          .bind(googleUser.sub, googleUser.email)
+          .bind(googleUser.sub, email)
           .first<{ id: string; google_sub?: string | null; email: string; name: string; picture: string | null }>();
 
         let userId = existing?.id;
         if (!userId) {
-          userId = `USR-${Math.random().toString(36).slice(2, 10).toUpperCase()}`;
+          userId = `USR-${randomHex(6).toUpperCase()}`;
           await env.DB.prepare(
-            `INSERT INTO users (id, google_sub, email, name, picture, created_at, last_login_at) VALUES (?, ?, ?, ?, ?, ?, ?)`
+            `INSERT INTO users (id, google_sub, email, name, picture, created_at, last_login_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)`
           )
-            .bind(
-              userId,
-              googleUser.sub,
-              googleUser.email,
-              googleUser.name || googleUser.email.split('@')[0],
-              googleUser.picture || null,
-              nowIso,
-              nowIso
-            )
+            .bind(userId, googleUser.sub, email, displayName, googleUser.picture || null, nowIso, nowIso)
             .run();
         } else {
+          const nextGoogleSub =
+            !existing?.google_sub || existing.google_sub.startsWith('email:')
+              ? googleUser.sub
+              : existing.google_sub;
           await env.DB.prepare(
-            `UPDATE users SET google_sub = COALESCE(google_sub, ?), name = ?, picture = ?, last_login_at = ? WHERE id = ?`
+            `UPDATE users SET google_sub = ?, name = ?, picture = ?, last_login_at = ? WHERE id = ?`
           )
             .bind(
-              googleUser.sub,
-              googleUser.name || existing?.name || 'Civic User',
+              nextGoogleSub,
+              displayName || existing?.name || 'Civic User',
               googleUser.picture || existing?.picture || null,
               nowIso,
               userId
@@ -574,14 +1036,8 @@ export default {
             .run();
         }
 
-        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
         const token = await signSessionToken(
-          {
-            sub: userId,
-            email: googleUser.email,
-            name: googleUser.name || googleUser.email.split('@')[0],
-            exp: Date.now() + 1000 * 60 * 60 * 24 * 30,
-          },
+          { sub: userId, email, name: displayName, exp: Date.now() + SESSION_TTL_MS },
           secret
         );
 
@@ -589,9 +1045,9 @@ export default {
           token,
           user: {
             id: userId,
-            email: googleUser.email,
-            name: googleUser.name || googleUser.email.split('@')[0],
-            picture: googleUser.picture || null,
+            email,
+            name: displayName,
+            picture: googleUser.picture || existing?.picture || null,
           },
         });
       }
@@ -599,182 +1055,117 @@ export default {
       if (request.method === 'GET' && path === '/api/auth/me') {
         const authHeader = request.headers.get('Authorization') || '';
         const token = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-        if (!token) return json({ error: 'Unauthorized' }, 401);
-        const secret = env.AUTH_SECRET || env.GEMINI_API_KEY || 'civiclens-fallback-secret';
+        const secret = getAuthSecret(env);
+        if (!token || !secret) return json({ error: 'Unauthorized' }, 401);
         const payload = await verifySessionToken(token, secret);
-        if (!payload) return json({ error: 'Invalid or expired session token.' }, 401);
-        return json({ user: payload });
+        if (!payload || typeof payload.sub !== 'string') {
+          return json({ error: 'Invalid or expired session token.' }, 401);
+        }
+        const row = await env.DB.prepare(
+          `SELECT id, email, name, picture FROM users WHERE id = ? LIMIT 1`
+        )
+          .bind(payload.sub)
+          .first<{ id: string; email: string; name: string; picture: string | null }>();
+        if (!row) {
+          return json({ error: 'Account no longer exists.' }, 401);
+        }
+        return json({ user: row });
       }
 
-      if (request.method === 'POST' && path === '/api/analyze') {
-        const apiKey = env.GEMINI_API_KEY?.trim();
-        if (!apiKey) {
-          return json(
-            { error: 'AI service key is not configured on the server yet.' },
-            503
-          );
+      if (request.method === 'DELETE' && path === '/api/auth/account') {
+        const { userId } = await resolveOwnerIdentifiers(request, env);
+        if (!userId) {
+          return json({ error: 'Please sign in to delete your account.' }, 401);
         }
+        const ownerId = `user:${userId}`;
+        await env.DB.prepare(
+          `DELETE FROM complaint_status_history WHERE complaint_id IN (SELECT id FROM complaints WHERE owner_id = ?)`
+        )
+          .bind(ownerId)
+          .run();
+        await env.DB.prepare(`DELETE FROM complaints WHERE owner_id = ?`).bind(ownerId).run();
+        await ensureClimateTable(env.DB);
+        await env.DB.prepare(`DELETE FROM climate_logs WHERE owner_id = ?`).bind(ownerId).run();
+        await env.DB.prepare(`DELETE FROM users WHERE id = ?`).bind(userId).run();
+        return json({ deleted: true });
+      }
 
-        const body = (await request.json()) as {
+      // ======================================================================
+      // AI Analysis endpoints (shared fast Gemini helper)
+      // ======================================================================
+
+      if (request.method === 'POST' && path === '/api/analyze') {
+        if (!checkRateLimit(`ai:${ip}`, 25, 60_000)) {
+          return json({ error: 'Too many requests. Please wait a moment and retry.' }, 429);
+        }
+        const body = (await request.json().catch(() => ({}))) as {
           imageBase64?: string;
           mimeType?: string;
           location?: Record<string, unknown>;
           language?: string;
           citizenNote?: string;
         };
-
-        if (!body.imageBase64 || !body.location) {
-          return json({ error: 'imageBase64 and location are required.' }, 400);
+        if (!body.location) {
+          return json({ error: 'location is required.' }, 400);
         }
-
-        const cleanBase64 = body.imageBase64.includes(',')
-          ? body.imageBase64.split(',')[1]
-          : body.imageBase64;
+        const img = sanitizeImageBase64(body.imageBase64);
+        if ('error' in img) return json({ error: img.error }, 400);
 
         const inputContext = {
           preferred_language: body.language || 'English',
           timestamp: new Date().toISOString(),
-          citizen_note: body.citizenNote || null,
+          citizen_note: body.citizenNote ? String(body.citizenNote).slice(0, 500) : null,
           location: body.location,
         };
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-            apiKey
-          )}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: SYSTEM_PROMPT }] },
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      inline_data: {
-                        mime_type: body.mimeType || 'image/jpeg',
-                        data: cleanBase64,
-                      },
-                    },
-                    {
-                      text: `Analyze this photograph and return the structured JSON response:\n${JSON.stringify(
-                        inputContext,
-                        null,
-                        2
-                      )}`,
-                    },
-                  ],
-                },
-              ],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                temperature: 0.2,
-              },
-            }),
-          }
-        );
-
-        if (!geminiRes.ok) {
-          const detail = await geminiRes.text();
-          return json(
-            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
-            502
-          );
-        }
-
-        const payload = (await geminiRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          return json({ error: 'AI returned an empty response.' }, 502);
-        }
-
-        const parsed = parseModelJson<Record<string, unknown>>(rawText);
-        return json({ ...parsed, source_type: 'ai-generated' });
+        const ai = await callGeminiJson<Record<string, unknown>>({
+          env,
+          systemPrompt: SYSTEM_PROMPT,
+          maxOutputTokens: 1200,
+          parts: [
+            { inline_data: { mime_type: body.mimeType || 'image/jpeg', data: img.data } },
+            { text: `Analyze this photograph and return structured JSON:\n${JSON.stringify(inputContext)}` },
+          ],
+        });
+        if (!ai.ok) return json({ error: ai.error }, ai.status);
+        return json({ ...ai.data, source_type: 'ai-generated' });
       }
 
       if (request.method === 'POST' && path === '/api/analyze-medicine') {
-        const apiKey = env.GEMINI_API_KEY?.trim();
-        if (!apiKey) {
-          return json({ error: 'AI service key is not configured on the server yet.' }, 503);
+        if (!checkRateLimit(`ai:${ip}`, 25, 60_000)) {
+          return json({ error: 'Too many requests. Please wait a moment and retry.' }, 429);
         }
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => ({}))) as {
           imageBase64?: string;
           mimeType?: string;
           language?: string;
         };
-        if (!body.imageBase64) {
-          return json({ error: 'imageBase64 is required.' }, 400);
-        }
-        const cleanBase64 = body.imageBase64.includes(',')
-          ? body.imageBase64.split(',')[1]
-          : body.imageBase64;
+        const img = sanitizeImageBase64(body.imageBase64);
+        if ('error' in img) return json({ error: img.error }, 400);
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-            apiKey
-          )}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: MEDICINE_SYSTEM_PROMPT }] },
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      inline_data: {
-                        mime_type: body.mimeType || 'image/jpeg',
-                        data: cleanBase64,
-                      },
-                    },
-                    {
-                      text: `Identify this medicine and respond in ${body.language || 'English'} using the required JSON schema.`,
-                    },
-                  ],
-                },
-              ],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                temperature: 0.2,
-              },
-            }),
-          }
-        );
-
-        if (!geminiRes.ok) {
-          const detail = await geminiRes.text();
-          return json(
-            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
-            502
-          );
-        }
-
-        const payload = (await geminiRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          return json({ error: 'AI returned an empty response.' }, 502);
-        }
-        return json(parseModelJson(rawText));
+        const ai = await callGeminiJson({
+          env,
+          systemPrompt: MEDICINE_SYSTEM_PROMPT,
+          maxOutputTokens: 1024,
+          parts: [
+            { inline_data: { mime_type: body.mimeType || 'image/jpeg', data: img.data } },
+            { text: `Identify this medicine and respond in ${body.language || 'English'} using the required JSON schema.` },
+          ],
+        });
+        if (!ai.ok) return json({ error: ai.error }, ai.status);
+        return json(ai.data);
       }
 
       if (request.method === 'POST' && path === '/api/analyze-product') {
-        const apiKey = env.GEMINI_API_KEY?.trim();
-        if (!apiKey) {
-          return json({ error: 'AI service key is not configured on the server yet.' }, 503);
+        if (!checkRateLimit(`ai:${ip}`, 25, 60_000)) {
+          return json({ error: 'Too many requests. Please wait a moment and retry.' }, 429);
         }
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => ({}))) as {
           imageBase64?: string;
           mimeType?: string;
           barcode?: string;
           language?: string;
         };
-
         const barcode = (body.barcode || '').replace(/\D/g, '').trim();
         if (!body.imageBase64 && !barcode) {
           return json({ error: 'Please upload a product/barcode photo or enter a barcode number.' }, 400);
@@ -785,7 +1176,8 @@ export default {
           try {
             if (barcode.startsWith('978') || barcode.startsWith('979')) {
               const bookRes = await fetch(
-                `https://openlibrary.org/api/books?bibkeys=ISBN:${barcode}&format=json&jscmd=data`
+                `https://openlibrary.org/api/books?bibkeys=ISBN:${barcode}&format=json&jscmd=data`,
+                { signal: AbortSignal.timeout(6000) }
               );
               if (bookRes.ok) {
                 const bookJson = (await bookRes.json()) as Record<string, unknown>;
@@ -795,7 +1187,8 @@ export default {
               }
             } else {
               const offRes = await fetch(
-                `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`
+                `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`,
+                { signal: AbortSignal.timeout(6000) }
               );
               if (offRes.ok) {
                 const offJson = (await offRes.json()) as { status?: number; product?: Record<string, unknown> };
@@ -812,172 +1205,167 @@ export default {
               }
             }
           } catch {
-            // Open catalog lookup optional
+            // Optional lookup
           }
         }
 
         const parts: Array<Record<string, unknown>> = [];
         if (body.imageBase64) {
-          const cleanBase64 = body.imageBase64.includes(',')
-            ? body.imageBase64.split(',')[1]
-            : body.imageBase64;
-          parts.push({
-            inline_data: {
-              mime_type: body.mimeType || 'image/jpeg',
-              data: cleanBase64,
-            },
-          });
+          const img = sanitizeImageBase64(body.imageBase64);
+          if ('error' in img) return json({ error: img.error }, 400);
+          parts.push({ inline_data: { mime_type: body.mimeType || 'image/jpeg', data: img.data } });
         }
         parts.push({
-          text: `Respond in ${body.language || 'English'}. Barcode entered/decoded: ${
+          text: `Respond in ${body.language || 'English'}. Barcode: ${
             barcode || 'Not provided (read from image if visible)'
-          }.\nOpen catalog lookup: ${JSON.stringify(openCatalogInfo)}`,
+          }. Open catalog lookup: ${JSON.stringify(openCatalogInfo)}`,
         });
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-            apiKey
-          )}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: PRODUCT_SYSTEM_PROMPT }] },
-              contents: [{ role: 'user', parts }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-            }),
-          }
-        );
-
-        if (!geminiRes.ok) {
-          const detail = await geminiRes.text();
-          return json(
-            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
-            502
-          );
-        }
-
-        const payload = (await geminiRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          return json({ error: 'AI returned an empty response.' }, 502);
-        }
-        const parsed = parseModelJson<{
+        const ai = await callGeminiJson<{
           amazon_search_query?: string;
           product_name?: string;
           barcode_number?: string;
-        }>(rawText);
-        const query = encodeURIComponent(
-          parsed.amazon_search_query || parsed.product_name || barcode || ''
-        );
+        }>({
+          env,
+          systemPrompt: PRODUCT_SYSTEM_PROMPT,
+          maxOutputTokens: 900,
+          parts,
+        });
+        if (!ai.ok) return json({ error: ai.error }, ai.status);
 
+        const query = encodeURIComponent(
+          ai.data.amazon_search_query || ai.data.product_name || barcode || ''
+        );
         return json({
-          ...parsed,
+          ...ai.data,
           amazon_url: `https://www.amazon.in/s?k=${query}`,
           flipkart_url: `https://www.flipkart.com/search?q=${query}`,
         });
       }
 
       if (request.method === 'POST' && path === '/api/analyze-missing-child') {
-        const apiKey = env.GEMINI_API_KEY?.trim();
-        if (!apiKey) {
-          return json({ error: 'AI service key is not configured on the server yet.' }, 503);
+        if (!checkRateLimit(`ai:${ip}`, 25, 60_000)) {
+          return json({ error: 'Too many requests. Please wait a moment and retry.' }, 429);
         }
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => ({}))) as {
           imageBase64?: string;
           mimeType?: string;
           childDetails?: string;
           location?: Record<string, unknown>;
           language?: string;
         };
-        if (!body.imageBase64) {
-          return json({ error: 'imageBase64 is required.' }, 400);
-        }
-        const cleanBase64 = body.imageBase64.includes(',')
-          ? body.imageBase64.split(',')[1]
-          : body.imageBase64;
+        const img = sanitizeImageBase64(body.imageBase64);
+        if ('error' in img) return json({ error: img.error }, 400);
 
         const contextPayload = {
           preferred_language: body.language || 'English',
           timestamp: new Date().toISOString(),
-          citizen_gathered_details: body.childDetails || 'Child could not provide name or parent phone number.',
+          citizen_gathered_details:
+            (body.childDetails || '').slice(0, 1000) ||
+            'Child could not provide name or parent phone number.',
           location: body.location || null,
         };
 
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-            apiKey
-          )}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: MISSING_CHILD_SYSTEM_PROMPT }] },
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    {
-                      inline_data: {
-                        mime_type: body.mimeType || 'image/jpeg',
-                        data: cleanBase64,
-                      },
-                    },
-                    {
-                      text: `Analyze this lost/found child photograph and citizen notes, and return the required JSON response:\n${JSON.stringify(
-                        contextPayload,
-                        null,
-                        2
-                      )}`,
-                    },
-                  ],
-                },
-              ],
-              generationConfig: {
-                responseMimeType: 'application/json',
-                temperature: 0.2,
-              },
-            }),
-          }
-        );
-
-        if (!geminiRes.ok) {
-          const detail = await geminiRes.text();
-          return json(
-            { error: `AI upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
-            502
-          );
-        }
-
-        const payload = (await geminiRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          return json({ error: 'AI returned an empty response.' }, 502);
-        }
-        return json(parseModelJson(rawText));
+        const ai = await callGeminiJson({
+          env,
+          systemPrompt: MISSING_CHILD_SYSTEM_PROMPT,
+          maxOutputTokens: 1200,
+          parts: [
+            { inline_data: { mime_type: body.mimeType || 'image/jpeg', data: img.data } },
+            {
+              text: `Analyze this lost/found child photograph and citizen notes, and return required JSON:\n${JSON.stringify(contextPayload)}`,
+            },
+          ],
+        });
+        if (!ai.ok) return json({ error: ai.error }, ai.status);
+        return json(ai.data);
       }
+
+      if (request.method === 'POST' && path === '/api/analyze-food') {
+        if (!checkRateLimit(`ai:${ip}`, 25, 60_000)) {
+          return json({ error: 'Too many requests. Please wait a moment and retry.' }, 429);
+        }
+        const body = (await request.json().catch(() => ({}))) as {
+          imageBase64?: string;
+          mimeType?: string;
+          barcode?: string;
+          language?: string;
+        };
+        const barcode = (body.barcode || '').replace(/\D/g, '').trim();
+        if (!body.imageBase64 && !barcode) {
+          return json({ error: 'Please upload a packaged food photo or enter its barcode.' }, 400);
+        }
+
+        let catalogInfo: Record<string, unknown> | null = null;
+        if (barcode) {
+          try {
+            const offRes = await fetch(
+              `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`,
+              { signal: AbortSignal.timeout(6000) }
+            );
+            if (offRes.ok) {
+              const offJson = (await offRes.json()) as {
+                status?: number;
+                product?: Record<string, unknown>;
+              };
+              if (offJson.status === 1 && offJson.product) {
+                catalogInfo = {
+                  product_name: offJson.product.product_name,
+                  brands: offJson.product.brands,
+                  ingredients_text: offJson.product.ingredients_text,
+                  allergens: offJson.product.allergens,
+                  nutriscore_grade: offJson.product.nutriscore_grade,
+                };
+              }
+            }
+          } catch {
+            // Optional lookup
+          }
+        }
+
+        const parts: Array<Record<string, unknown>> = [];
+        if (body.imageBase64) {
+          const img = sanitizeImageBase64(body.imageBase64);
+          if ('error' in img) return json({ error: img.error }, 400);
+          parts.push({ inline_data: { mime_type: body.mimeType || 'image/jpeg', data: img.data } });
+        }
+        const today = new Date().toISOString().slice(0, 10);
+        parts.push({
+          text: `Respond in ${body.language || 'English'}. Today's date is ${today}. Barcode: ${
+            barcode || 'Not provided'
+          }. OpenFoodFacts lookup: ${JSON.stringify(catalogInfo)}`,
+        });
+
+        const ai = await callGeminiJson({
+          env,
+          systemPrompt: FOOD_FSSAI_SYSTEM_PROMPT,
+          maxOutputTokens: 1024,
+          parts,
+        });
+        if (!ai.ok) return json({ error: ai.error }, ai.status);
+        return json(ai.data);
+      }
+
+      // ======================================================================
+      // Location & municipal endpoints
+      // ======================================================================
 
       if (request.method === 'GET' && path === '/api/pharmacies/nearby') {
         const lat = Number(url.searchParams.get('lat'));
         const lng = Number(url.searchParams.get('lng'));
-        if (Number.isNaN(lat) || Number.isNaN(lng)) {
+        if (!isValidLatLng(lat, lng)) {
           return json({ error: 'Valid lat and lng query parameters are required.' }, 400);
         }
 
-        const radiusMeters = 4000;
-        const overpassQuery = `[out:json][timeout:12];(node["amenity"="pharmacy"](around:${radiusMeters},${lat},${lng});way["amenity"="pharmacy"](around:${radiusMeters},${lat},${lng}););out center 15;`;
+        const overpassQuery = `[out:json][timeout:10];(node["amenity"="pharmacy"](around:4000,${lat},${lng});way["amenity"="pharmacy"](around:4000,${lat},${lng}););out center 15;`;
 
         try {
           const osmRes = await fetch('https://overpass-api.de/api/interpreter', {
             method: 'POST',
             headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
             body: `data=${encodeURIComponent(overpassQuery)}`,
+            signal: AbortSignal.timeout(10_000),
           });
-
           if (!osmRes.ok) {
             return json({ pharmacies: [], source: 'OpenStreetMap Overpass', notice: 'Pharmacy lookup temporarily busy.' });
           }
@@ -1032,7 +1420,11 @@ export default {
             .sort((a, b) => a.distance_km - b.distance_km)
             .slice(0, 10);
 
-          return json({ pharmacies, source: 'OpenStreetMap (Live)' });
+          return json(
+            { pharmacies, source: 'OpenStreetMap (Live)' },
+            200,
+            { 'Cache-Control': 'public, max-age=300' }
+          );
         } catch {
           return json({ pharmacies: [], source: 'OpenStreetMap', notice: 'Could not reach OpenStreetMap right now.' });
         }
@@ -1044,56 +1436,60 @@ export default {
         const state = (url.searchParams.get('state') || '').trim();
         const haystack = `${city} ${district} ${state}`.toLowerCase();
 
-        const allRows = await env.DB.prepare(
-          `SELECT * FROM municipal_authorities WHERE is_verified = 1`
-        ).all();
-
-        const matched = (allRows.results || []).find((r: Record<string, unknown>) => {
+        const rows = await getMunicipalAuthorities(env.DB);
+        const matched = rows.find((r) => {
           const dbCity = String(r.city || '').toLowerCase();
           return dbCity && haystack.includes(dbCity);
         });
 
         if (matched) {
-          return json({
-            verified: true,
-            authority_name: matched.authority_name,
-            official_portal_url: matched.official_portal_url,
-            official_email: matched.official_email,
-            official_phone: matched.official_phone,
-            source_name: matched.source_name,
-            last_verified_at: matched.last_verified_at,
-          });
+          return json(
+            {
+              verified: true,
+              authority_name: matched.authority_name,
+              official_portal_url: matched.official_portal_url,
+              official_email: matched.official_email,
+              official_phone: matched.official_phone,
+              source_name: matched.source_name,
+              last_verified_at: matched.last_verified_at,
+            },
+            200,
+            { 'Cache-Control': 'public, max-age=3600' }
+          );
         }
 
         const label = city || district || state;
-        return json({
-          verified: false,
-          authority_name: label ? `${label} Municipal Authority` : 'Local Municipal Authority',
-          official_portal_url: 'https://pgportal.gov.in',
-          official_email: null,
-          official_phone: null,
-          source_name: null,
-          last_verified_at: null,
-          message:
-            'No pre-saved local municipal WhatsApp number for this town. You can still send via WhatsApp (pick contact), Email, or the National CPGRAMS Portal.',
-        });
+        return json(
+          {
+            verified: false,
+            authority_name: label ? `${label} Municipal Authority` : 'Local Municipal Authority',
+            official_portal_url: 'https://pgportal.gov.in',
+            official_email: null,
+            official_phone: null,
+            source_name: null,
+            last_verified_at: null,
+            message:
+              'No pre-saved local municipal WhatsApp number for this town. You can still send via WhatsApp (pick contact), Email, or the National CPGRAMS Portal.',
+          },
+          200,
+          { 'Cache-Control': 'public, max-age=3600' }
+        );
       }
 
+      // ======================================================================
+      // Complaints (owner-scoped, batched history lookup — zero N+1!)
+      // ======================================================================
+
       if (request.method === 'GET' && path === '/api/complaints') {
-        const page = Math.max(1, Number(url.searchParams.get('page') || 1));
-        const limit = Math.min(50, Math.max(1, Number(url.searchParams.get('limit') || 20)));
+        const page = Math.max(1, Math.floor(Number(url.searchParams.get('page') || 1)));
+        const limit = Math.min(50, Math.max(1, Math.floor(Number(url.searchParams.get('limit') || 20))));
         const offset = (page - 1) * limit;
-        const q = (url.searchParams.get('q') || '').trim().toLowerCase();
+        const q = (url.searchParams.get('q') || '').trim().toLowerCase().slice(0, 120);
         const statusFilter = (url.searchParams.get('status') || '').trim();
 
         const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
         if (allowedOwnerIds.length === 0) {
-          return json({
-            page,
-            limit,
-            total: 0,
-            items: [],
-          });
+          return json({ page, limit, total: 0, items: [] });
         }
 
         const ownerPlaceholders = allowedOwnerIds.map(() => '?').join(', ');
@@ -1112,44 +1508,73 @@ export default {
           params.push(statusFilter);
         }
 
-        const whereSql = whereClauses.length ? `WHERE ${whereClauses.join(' AND ')}` : '';
-        const countRes = await env.DB.prepare(
-          `SELECT COUNT(*) as total FROM complaints ${whereSql}`
-        )
-          .bind(...params)
-          .first<{ total: number }>();
+        const whereSql = `WHERE ${whereClauses.join(' AND ')}`;
+        const [countRes, rowsRes] = await Promise.all([
+          env.DB.prepare(`SELECT COUNT(*) as total FROM complaints ${whereSql}`)
+            .bind(...params)
+            .first<{ total: number }>(),
+          env.DB.prepare(`SELECT * FROM complaints ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`)
+            .bind(...params, limit, offset)
+            .all<Record<string, unknown>>(),
+        ]);
 
-        const rowsRes = await env.DB.prepare(
-          `SELECT * FROM complaints ${whereSql} ORDER BY created_at DESC LIMIT ? OFFSET ?`
-        )
-          .bind(...params, limit, offset)
-          .all();
+        const rows = rowsRes.results || [];
+        const historyMap = new Map<string, Array<Record<string, unknown>>>();
 
-        const items = [];
-        for (const row of rowsRes.results || []) {
-          const hist = await env.DB.prepare(
-            `SELECT status, note, changed_at FROM complaint_status_history WHERE complaint_id = ? ORDER BY id ASC`
+        if (rows.length > 0) {
+          const ids = rows.map((r) => String(r.id));
+          const idPlaceholders = ids.map(() => '?').join(', ');
+          const histRes = await env.DB.prepare(
+            `SELECT complaint_id, status, note, changed_at
+             FROM complaint_status_history
+             WHERE complaint_id IN (${idPlaceholders})
+             ORDER BY id ASC`
           )
-            .bind(row.id)
-            .all();
-          items.push({
-            ...row,
-            authority_verified: Boolean(row.authority_verified),
-            image_url: row.image_data,
-            history: hist.results || [],
-          });
+            .bind(...ids)
+            .all<Record<string, unknown>>();
+
+          for (const h of histRes.results || []) {
+            const cid = String(h.complaint_id);
+            const list = historyMap.get(cid) || [];
+            list.push({ status: h.status, note: h.note, changed_at: h.changed_at });
+            historyMap.set(cid, list);
+          }
         }
 
-        return json({
-          page,
-          limit,
-          total: countRes?.total || 0,
-          items,
-        });
+        const items = rows.map((row) => ({
+          id: row.id,
+          client_request_id: row.client_request_id,
+          created_at: row.created_at,
+          updated_at: row.updated_at,
+          latitude: row.latitude,
+          longitude: row.longitude,
+          address: row.address,
+          ward: row.ward,
+          city: row.city,
+          municipal_authority: row.municipal_authority,
+          authority_verified: Boolean(row.authority_verified),
+          issue_category: row.issue_category,
+          issue_title: row.issue_title,
+          issue_description: row.issue_description,
+          category_reasoning: row.category_reasoning,
+          severity: row.severity,
+          confidence_score: row.confidence_score,
+          responsible_department: row.responsible_department,
+          suggested_solution: row.suggested_solution,
+          estimated_urgency: row.estimated_urgency,
+          source_type: row.source_type,
+          application_language: row.application_language,
+          whatsapp_application_text: row.whatsapp_application_text,
+          status: row.status,
+          image_url: row.image_data,
+          history: historyMap.get(String(row.id)) || [],
+        }));
+
+        return json({ page, limit, total: countRes?.total || 0, items });
       }
 
       if (request.method === 'POST' && path === '/api/complaints') {
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => ({}))) as {
           clientRequestId?: string;
           imageBase64?: string;
           location?: Record<string, unknown>;
@@ -1162,6 +1587,9 @@ export default {
         if (!body.imageBase64 || !body.location || !body.analysis) {
           return json({ error: 'imageBase64, location, and analysis are required.' }, 400);
         }
+        if (body.imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+          return json({ error: 'Image is too large. Please upload a smaller photo.' }, 400);
+        }
 
         const { primaryOwnerId } = await resolveOwnerIdentifiers(request, env);
         if (!primaryOwnerId) {
@@ -1170,13 +1598,16 @@ export default {
 
         if (body.clientRequestId) {
           const existing = await env.DB.prepare(
-            `SELECT * FROM complaints WHERE client_request_id = ?`
+            `SELECT * FROM complaints WHERE client_request_id = ? AND owner_id = ?`
           )
-            .bind(String(body.clientRequestId))
-            .first();
+            .bind(String(body.clientRequestId), primaryOwnerId)
+            .first<Record<string, unknown>>();
           if (existing) {
             return json({
-              ...existing,
+              id: existing.id,
+              created_at: existing.created_at,
+              updated_at: existing.updated_at,
+              status: existing.status,
               authority_verified: Boolean(existing.authority_verified),
               image_url: existing.image_data,
               deduplicated: true,
@@ -1184,13 +1615,13 @@ export default {
           }
         }
 
-        const now = new Date();
-        const datePart = now.toISOString().slice(0, 10).replace(/-/g, '');
-        const randPart = Math.random().toString(36).slice(2, 8).toUpperCase();
-        const id = `CIV-${datePart}-${randPart}`;
-        const nowIso = now.toISOString();
+        const id = makeId('CIV', 6);
+        const nowIso = new Date().toISOString();
         const initialStatus =
           body.status && VALID_STATUSES.has(body.status) ? body.status : 'Ready to Share';
+
+        const lat = Number(body.location.latitude || 0);
+        const lng = Number(body.location.longitude || 0);
 
         await env.DB.prepare(
           `INSERT INTO complaints (
@@ -1203,30 +1634,30 @@ export default {
         )
           .bind(
             id,
-            body.clientRequestId ? String(body.clientRequestId) : null,
+            body.clientRequestId ? String(body.clientRequestId).slice(0, 128) : null,
             primaryOwnerId,
             nowIso,
             nowIso,
             body.imageBase64,
-            Number(body.location.latitude || 0),
-            Number(body.location.longitude || 0),
-            String(body.location.address || ''),
-            String(body.location.ward || ''),
-            String(body.location.city || ''),
-            String(body.location.municipalAuthority || ''),
+            Number.isFinite(lat) ? lat : 0,
+            Number.isFinite(lng) ? lng : 0,
+            String(body.location.address || '').slice(0, 500),
+            String(body.location.ward || '').slice(0, 120),
+            String(body.location.city || '').slice(0, 120),
+            String(body.location.municipalAuthority || '').slice(0, 200),
             body.location.authorityVerified ? 1 : 0,
-            String(body.analysis.issue_category || 'Other civic problems'),
-            String(body.analysis.issue_title || 'Civic Issue'),
-            String(body.analysis.issue_description || ''),
-            String(body.analysis.category_reasoning || 'User-provided classification'),
-            String(body.analysis.severity || 'Medium'),
-            Number(body.analysis.confidence_score ?? 0),
-            String(body.analysis.responsible_department || 'Municipal Ward Office'),
-            String(body.analysis.suggested_solution || 'Inspection requested'),
-            String(body.analysis.estimated_urgency || 'Within 7 Days'),
-            String(body.analysis.source_type || 'manual'),
-            String(body.applicationLanguage || 'English'),
-            String(body.whatsappApplicationText || ''),
+            String(body.analysis.issue_category || 'Other civic problems').slice(0, 120),
+            String(body.analysis.issue_title || 'Civic Issue').slice(0, 200),
+            String(body.analysis.issue_description || '').slice(0, 2000),
+            String(body.analysis.category_reasoning || 'User-provided classification').slice(0, 1000),
+            String(body.analysis.severity || 'Medium').slice(0, 40),
+            Number.isFinite(Number(body.analysis.confidence_score)) ? Number(body.analysis.confidence_score) : 0,
+            String(body.analysis.responsible_department || 'Municipal Ward Office').slice(0, 160),
+            String(body.analysis.suggested_solution || 'Inspection requested').slice(0, 1000),
+            String(body.analysis.estimated_urgency || 'Within 7 Days').slice(0, 60),
+            String(body.analysis.source_type || 'manual').slice(0, 40),
+            String(body.applicationLanguage || 'English').slice(0, 40),
+            String(body.whatsappApplicationText || '').slice(0, 4000),
             initialStatus
           )
           .run();
@@ -1237,12 +1668,6 @@ export default {
           .bind(id, initialStatus, 'Complaint created and saved to cloud database.', nowIso)
           .run();
 
-        const hist = await env.DB.prepare(
-          `SELECT status, note, changed_at FROM complaint_status_history WHERE complaint_id = ? ORDER BY id ASC`
-        )
-          .bind(id)
-          .all();
-
         return json(
           {
             id,
@@ -1250,7 +1675,13 @@ export default {
             updated_at: nowIso,
             image_url: body.imageBase64,
             status: initialStatus,
-            history: hist.results || [],
+            history: [
+              {
+                status: initialStatus,
+                note: 'Complaint created and saved to cloud database.',
+                changed_at: nowIso,
+              },
+            ],
           },
           201
         );
@@ -1258,7 +1689,7 @@ export default {
 
       if (request.method === 'PATCH' && path.startsWith('/api/complaints/') && path.endsWith('/status')) {
         const id = decodeURIComponent(path.slice('/api/complaints/'.length, -'/status'.length));
-        const body = (await request.json()) as { status?: string; note?: string };
+        const body = (await request.json().catch(() => ({}))) as { status?: string; note?: string };
 
         if (!body.status || !VALID_STATUSES.has(body.status)) {
           return json({ error: 'Invalid complaint status.' }, 400);
@@ -1268,9 +1699,7 @@ export default {
         const existing = await env.DB.prepare(`SELECT id, owner_id FROM complaints WHERE id = ?`)
           .bind(id)
           .first<{ id: string; owner_id: string | null }>();
-        if (!existing) {
-          return json({ error: 'Complaint not found.' }, 404);
-        }
+        if (!existing) return json({ error: 'Complaint not found.' }, 404);
         if (!existing.owner_id || !allowedOwnerIds.includes(String(existing.owner_id))) {
           return json({ error: 'Not authorized to update this complaint.' }, 403);
         }
@@ -1282,7 +1711,7 @@ export default {
         await env.DB.prepare(
           `INSERT INTO complaint_status_history (complaint_id, status, note, changed_at) VALUES (?, ?, ?, ?)`
         )
-          .bind(id, body.status, body.note ? String(body.note) : null, nowIso)
+          .bind(id, body.status, body.note ? String(body.note).slice(0, 500) : null, nowIso)
           .run();
 
         const hist = await env.DB.prepare(
@@ -1296,16 +1725,12 @@ export default {
 
       if (request.method === 'DELETE' && path.startsWith('/api/complaints/')) {
         const id = decodeURIComponent(path.slice('/api/complaints/'.length));
-        if (!id || id.includes('/')) {
-          return json({ error: 'Invalid complaint ID.' }, 400);
-        }
+        if (!id || id.includes('/')) return json({ error: 'Invalid complaint ID.' }, 400);
         const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
         const existing = await env.DB.prepare(`SELECT id, owner_id FROM complaints WHERE id = ?`)
           .bind(id)
           .first<{ id: string; owner_id: string | null }>();
-        if (!existing) {
-          return json({ error: 'Complaint not found.' }, 404);
-        }
+        if (!existing) return json({ error: 'Complaint not found.' }, 404);
         if (!existing.owner_id || !allowedOwnerIds.includes(String(existing.owner_id))) {
           return json({ error: 'Not authorized to delete this complaint.' }, 403);
         }
@@ -1316,6 +1741,7 @@ export default {
         return json({ deleted: true, id });
       }
 
+      // Public privacy-safe map
       if (request.method === 'GET' && path === '/api/map/issues') {
         const category = (url.searchParams.get('category') || '').trim();
         const severity = (url.searchParams.get('severity') || '').trim();
@@ -1357,107 +1783,18 @@ export default {
             created_at: string;
           }>();
 
-        // Round coordinates to ~110m precision so residential privacy is protected on public map
+        // Round coordinates to ~110m precision to protect citizen privacy
         const items = (rows.results || []).map((r) => ({
           ...r,
           latitude: Math.round(Number(r.latitude) * 1000) / 1000,
           longitude: Math.round(Number(r.longitude) * 1000) / 1000,
         }));
-        return json({ items });
+        return json({ items }, 200, { 'Cache-Control': 'public, max-age=30' });
       }
 
-      if (request.method === 'POST' && path === '/api/analyze-food') {
-        const apiKey = env.GEMINI_API_KEY?.trim();
-        if (!apiKey) {
-          return json({ error: 'Analysis service key is not configured on the server yet.' }, 503);
-        }
-        const body = (await request.json()) as {
-          imageBase64?: string;
-          mimeType?: string;
-          barcode?: string;
-          language?: string;
-        };
-        const barcode = (body.barcode || '').replace(/\D/g, '').trim();
-        if (!body.imageBase64 && !barcode) {
-          return json({ error: 'Please upload a packaged food photo or enter its barcode.' }, 400);
-        }
-
-        let catalogInfo: Record<string, unknown> | null = null;
-        if (barcode) {
-          try {
-            const offRes = await fetch(
-              `https://world.openfoodfacts.org/api/v2/product/${barcode}.json`
-            );
-            if (offRes.ok) {
-              const offJson = (await offRes.json()) as {
-                status?: number;
-                product?: Record<string, unknown>;
-              };
-              if (offJson.status === 1 && offJson.product) {
-                catalogInfo = {
-                  product_name: offJson.product.product_name,
-                  brands: offJson.product.brands,
-                  ingredients_text: offJson.product.ingredients_text,
-                  allergens: offJson.product.allergens,
-                  nutriscore_grade: offJson.product.nutriscore_grade,
-                };
-              }
-            }
-          } catch {
-            // Optional catalog lookup
-          }
-        }
-
-        const parts: Array<Record<string, unknown>> = [];
-        if (body.imageBase64) {
-          const cleanBase64 = body.imageBase64.includes(',')
-            ? body.imageBase64.split(',')[1]
-            : body.imageBase64;
-          parts.push({
-            inline_data: {
-              mime_type: body.mimeType || 'image/jpeg',
-              data: cleanBase64,
-            },
-          });
-        }
-        const today = new Date().toISOString().slice(0, 10);
-        parts.push({
-          text: `Respond in ${body.language || 'English'}. Today's date is ${today}. Barcode: ${
-            barcode || 'Not provided'
-          }. OpenFoodFacts lookup: ${JSON.stringify(catalogInfo)}`,
-        });
-
-        const geminiRes = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${encodeURIComponent(
-            apiKey
-          )}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              system_instruction: { parts: [{ text: FOOD_FSSAI_SYSTEM_PROMPT }] },
-              contents: [{ role: 'user', parts }],
-              generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-            }),
-          }
-        );
-
-        if (!geminiRes.ok) {
-          const detail = await geminiRes.text();
-          return json(
-            { error: `Analysis upstream error (${geminiRes.status}): ${detail.slice(0, 180)}` },
-            502
-          );
-        }
-        const payload = (await geminiRes.json()) as {
-          candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
-        };
-        const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!rawText) {
-          return json({ error: 'Analysis service returned an empty response.' }, 502);
-        }
-        return json(parseModelJson(rawText));
-      }
+      // ======================================================================
+      // Emergency radar (batched responses + privacy fix: no owner_id leaks!)
+      // ======================================================================
 
       if (request.method === 'POST' && path === '/api/emergencies') {
         await ensureEmergencyTables(env.DB);
@@ -1465,7 +1802,7 @@ export default {
         if (!primaryOwnerId) {
           return json({ error: 'Device or account identity is required to broadcast.' }, 400);
         }
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => ({}))) as {
           reporterName?: string;
           title?: string;
           category?: string;
@@ -1482,12 +1819,12 @@ export default {
         if (!body.title || !body.description) {
           return json({ error: 'Emergency title and description are required.' }, 400);
         }
+        if (body.imageBase64 && body.imageBase64.length > MAX_IMAGE_BASE64_LENGTH) {
+          return json({ error: 'Image is too large.' }, 400);
+        }
 
-        const now = new Date();
-        const datePart = now.toISOString().slice(0, 10).replace(/-/g, '');
-        const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
-        const id = `EMG-${datePart}-${rand}`;
-        const createdAt = now.toISOString();
+        const id = makeId('EMG', 4);
+        const createdAt = new Date().toISOString();
 
         await env.DB.prepare(
           `INSERT INTO emergency_alerts (
@@ -1498,17 +1835,17 @@ export default {
           .bind(
             id,
             primaryOwnerId,
-            (body.reporterName || 'CivicLens Citizen').trim(),
-            body.title.trim(),
-            (body.category || 'Emergency Civic Issue').trim(),
-            body.description.trim(),
-            (body.severity || 'Critical').trim(),
-            Number(body.latitude || 0),
-            Number(body.longitude || 0),
-            (body.address || '').trim(),
-            (body.ward || '').trim(),
-            (body.city || '').trim(),
-            (body.state || '').trim(),
+            (body.reporterName || 'CivicLens Citizen').trim().slice(0, 80),
+            body.title.trim().slice(0, 160),
+            (body.category || 'Emergency Civic Issue').trim().slice(0, 80),
+            body.description.trim().slice(0, 1500),
+            (body.severity || 'Critical').trim().slice(0, 40),
+            Number.isFinite(Number(body.latitude)) ? Number(body.latitude) : 0,
+            Number.isFinite(Number(body.longitude)) ? Number(body.longitude) : 0,
+            (body.address || '').trim().slice(0, 400),
+            (body.ward || '').trim().slice(0, 100),
+            (body.city || '').trim().slice(0, 100),
+            (body.state || '').trim().slice(0, 100),
             body.imageBase64 || '',
             createdAt
           )
@@ -1545,15 +1882,31 @@ export default {
             created_at: string;
           }>();
 
-        const items = [];
-        for (const a of alertsRes.results || []) {
-          const isMine = allowedOwnerIds.includes(a.reporter_owner_id);
-          const respRows = await env.DB.prepare(
-            `SELECT responder_owner_id, responder_name, action, latitude, longitude, updated_at
-             FROM emergency_responses WHERE alert_id = ? ORDER BY updated_at DESC`
+        const alerts = alertsRes.results || [];
+        const respByAlert = new Map<
+          string,
+          Array<{
+            responder_owner_id: string;
+            responder_name: string;
+            action: 'interested' | 'denied';
+            latitude: number | null;
+            longitude: number | null;
+            updated_at: string;
+          }>
+        >();
+
+        if (alerts.length > 0) {
+          const alertIds = alerts.map((a) => a.id);
+          const placeholders = alertIds.map(() => '?').join(', ');
+          const allRespRes = await env.DB.prepare(
+            `SELECT alert_id, responder_owner_id, responder_name, action, latitude, longitude, updated_at
+             FROM emergency_responses
+             WHERE alert_id IN (${placeholders})
+             ORDER BY updated_at DESC`
           )
-            .bind(a.id)
+            .bind(...alertIds)
             .all<{
+              alert_id: string;
               responder_owner_id: string;
               responder_name: string;
               action: 'interested' | 'denied';
@@ -1562,13 +1915,32 @@ export default {
               updated_at: string;
             }>();
 
-          const allResp = respRows.results || [];
+          for (const r of allRespRes.results || []) {
+            const list = respByAlert.get(r.alert_id) || [];
+            list.push(r);
+            respByAlert.set(r.alert_id, list);
+          }
+        }
+
+        const items = [];
+        for (const a of alerts) {
+          const isMine = allowedOwnerIds.includes(a.reporter_owner_id);
+          const allResp = respByAlert.get(a.id) || [];
           const myResp = allResp.find((r) => allowedOwnerIds.includes(r.responder_owner_id));
           if (myResp?.action === 'denied') continue;
 
-          const interestedResponders = allResp.filter((r) => r.action === 'interested');
-          const canViewDetails = isMine || myResp?.action === 'interested';
+          const interestedResponders = allResp
+            .filter((r) => r.action === 'interested')
+            .map((r) => ({
+              // Never expose responder_owner_id (contains user/device ID) to other clients
+              responder_name: r.responder_name,
+              action: r.action,
+              latitude: r.latitude,
+              longitude: r.longitude,
+              updated_at: r.updated_at,
+            }));
 
+          const canViewDetails = isMine || myResp?.action === 'interested';
           items.push({
             id: a.id,
             title: a.title,
@@ -1595,6 +1967,7 @@ export default {
               : {}),
           });
         }
+
         return json({ items });
       }
 
@@ -1605,7 +1978,7 @@ export default {
         if (!primaryOwnerId) {
           return json({ error: 'Device or account identity is required.' }, 400);
         }
-        const body = (await request.json()) as {
+        const body = (await request.json().catch(() => ({}))) as {
           action?: 'interested' | 'denied';
           responderName?: string;
           latitude?: number | null;
@@ -1618,9 +1991,7 @@ export default {
         const alert = await env.DB.prepare(`SELECT * FROM emergency_alerts WHERE id = ?`)
           .bind(alertId)
           .first<Record<string, unknown>>();
-        if (!alert) {
-          return json({ error: 'Emergency alert not found.' }, 404);
-        }
+        if (!alert) return json({ error: 'Emergency alert not found.' }, 404);
 
         const nowIso = new Date().toISOString();
         await env.DB.prepare(
@@ -1636,10 +2007,10 @@ export default {
           .bind(
             alertId,
             primaryOwnerId,
-            (body.responderName || 'CivicLens Responder').trim(),
+            (body.responderName || 'CivicLens Responder').trim().slice(0, 80),
             body.action,
-            typeof body.latitude === 'number' ? body.latitude : null,
-            typeof body.longitude === 'number' ? body.longitude : null,
+            typeof body.latitude === 'number' && Number.isFinite(body.latitude) ? body.latitude : null,
+            typeof body.longitude === 'number' && Number.isFinite(body.longitude) ? body.longitude : null,
             nowIso
           )
           .run();
@@ -1649,7 +2020,7 @@ export default {
         }
 
         const respRows = await env.DB.prepare(
-          `SELECT responder_owner_id, responder_name, action, latitude, longitude, updated_at
+          `SELECT responder_name, action, latitude, longitude, updated_at
            FROM emergency_responses WHERE alert_id = ? AND action = 'interested' ORDER BY updated_at DESC`
         )
           .bind(alertId)
@@ -1681,9 +2052,16 @@ export default {
         await ensureEmergencyTables(env.DB);
         const alertId = decodeURIComponent(path.slice('/api/emergencies/'.length, -'/location'.length));
         const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
-        const body = (await request.json()) as { latitude?: number; longitude?: number };
-        if (typeof body.latitude !== 'number' || typeof body.longitude !== 'number') {
-          return json({ error: 'latitude and longitude are required.' }, 400);
+        const body = (await request.json().catch(() => ({}))) as {
+          latitude?: number;
+          longitude?: number;
+        };
+        if (
+          typeof body.latitude !== 'number' ||
+          typeof body.longitude !== 'number' ||
+          !isValidLatLng(body.latitude, body.longitude)
+        ) {
+          return json({ error: 'Valid latitude and longitude are required.' }, 400);
         }
         const alert = await env.DB.prepare(`SELECT reporter_owner_id FROM emergency_alerts WHERE id = ?`)
           .bind(alertId)
@@ -1706,13 +2084,17 @@ export default {
         return json({ updated: true });
       }
 
+      // ======================================================================
+      // Live Climate & AQI monitor
+      // ======================================================================
+
       if (request.method === 'GET' && path === '/api/climate/live') {
         const lat = Number(url.searchParams.get('lat'));
         const lng = Number(url.searchParams.get('lng'));
-        if (Number.isNaN(lat) || Number.isNaN(lng)) {
+        if (!isValidLatLng(lat, lng)) {
           return json({ error: 'Valid lat and lng query parameters are required.' }, 400);
         }
-        const city = (url.searchParams.get('city') || 'Local Area').trim();
+        const city = (url.searchParams.get('city') || 'Local Area').trim().slice(0, 100);
         const heatLimit = Number(url.searchParams.get('heatLimit') || 40);
         const coldLimit = Number(url.searchParams.get('coldLimit') || 8);
         const shouldLog = url.searchParams.get('log') !== '0';
@@ -1720,22 +2102,16 @@ export default {
         const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,wind_speed_10m,wind_gusts_10m&hourly=temperature_2m,apparent_temperature,weather_code,precipitation_probability,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,uv_index_max,weather_code&forecast_days=2&timezone=auto`;
         const aqiUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lng}&current=us_aqi,pm10,pm2_5,nitrogen_dioxide,ozone&timezone=auto`;
 
-        const [wRes, aRes] = await Promise.all([fetch(weatherUrl), fetch(aqiUrl)]);
+        const [wRes, aRes] = await Promise.all([
+          fetch(weatherUrl, { signal: AbortSignal.timeout(8000) }),
+          fetch(aqiUrl, { signal: AbortSignal.timeout(8000) }),
+        ]);
         if (!wRes.ok) {
           return json({ error: `Real-time weather service error (${wRes.status}).` }, 502);
         }
 
         const wData = (await wRes.json()) as {
-          current?: {
-            temperature_2m?: number;
-            relative_humidity_2m?: number;
-            apparent_temperature?: number;
-            is_day?: number;
-            precipitation?: number;
-            weather_code?: number;
-            wind_speed_10m?: number;
-            wind_gusts_10m?: number;
-          };
+          current?: Record<string, number>;
           hourly?: {
             time?: string[];
             temperature_2m?: number[];
@@ -1751,31 +2127,9 @@ export default {
             weather_code?: number[];
           };
         };
-
         const aData = aRes.ok
-          ? ((await aRes.json()) as {
-              current?: {
-                us_aqi?: number;
-                pm10?: number;
-                pm2_5?: number;
-                nitrogen_dioxide?: number;
-                ozone?: number;
-              };
-            })
+          ? ((await aRes.json()) as { current?: Record<string, number> })
           : {};
-
-        const wmoLabel = (code: number): string => {
-          if (code === 0) return 'Clear Sky';
-          if (code === 1 || code === 2) return 'Partly Cloudy';
-          if (code === 3) return 'Overcast';
-          if (code === 45 || code === 48) return 'Fog / Haze';
-          if (code >= 51 && code <= 57) return 'Drizzle';
-          if (code >= 61 && code <= 67) return 'Rain';
-          if (code >= 71 && code <= 77) return 'Snow / Frost';
-          if (code >= 80 && code <= 82) return 'Rain Showers';
-          if (code >= 95) return 'Thunderstorm';
-          return 'Variable';
-        };
 
         const cur = wData.current || {};
         const aqiCur = aData.current || {};
@@ -1788,7 +2142,6 @@ export default {
         const wCode = Number(cur.weather_code ?? 0);
         const wLabel = wmoLabel(wCode);
         const aqi = Math.round(aqiCur.us_aqi ?? 0);
-
         const aqiCat =
           aqi <= 50
             ? 'Good'
@@ -1802,7 +2155,6 @@ export default {
                     ? 'Very Unhealthy'
                     : 'Hazardous';
 
-        // Build next 12 hours expected climate
         const nowMs = Date.now();
         const hourlyTimes = wData.hourly?.time || [];
         const hourlyForecast = [];
@@ -1829,8 +2181,7 @@ export default {
           Math.min(tempC, apparentC)
         );
 
-        let alertLevel: 'normal' | 'caution' | 'severe_heat' | 'severe_cold' | 'severe_aqi' =
-          'normal';
+        let alertLevel: 'normal' | 'caution' | 'severe_heat' | 'severe_cold' | 'severe_aqi' = 'normal';
         let shouldVibrate = false;
         let alertTitle = 'Safe Outdoor & School Ground Conditions';
         let alertReason = 'Temperature, wind, and air quality are within normal outdoor limits.';
@@ -1881,26 +2232,7 @@ export default {
         let logged = false;
         const { primaryOwnerId } = await resolveOwnerIdentifiers(request, env);
         if (shouldLog && primaryOwnerId) {
-          await env.DB.prepare(
-            `CREATE TABLE IF NOT EXISTS climate_logs (
-              id INTEGER PRIMARY KEY AUTOINCREMENT,
-              owner_id TEXT NOT NULL,
-              city TEXT NOT NULL,
-              latitude REAL NOT NULL,
-              longitude REAL NOT NULL,
-              temperature_c REAL NOT NULL,
-              apparent_temp_c REAL NOT NULL,
-              humidity INTEGER NOT NULL,
-              wind_speed_kmh REAL NOT NULL,
-              weather_label TEXT NOT NULL,
-              aqi INTEGER NOT NULL,
-              aqi_category TEXT NOT NULL,
-              alert_level TEXT NOT NULL,
-              alert_reason TEXT,
-              logged_at TEXT NOT NULL
-            )`
-          ).run();
-
+          await ensureClimateTable(env.DB);
           await env.DB.prepare(
             `INSERT INTO climate_logs (
               owner_id, city, latitude, longitude, temperature_c, apparent_temp_c,
@@ -1928,81 +2260,66 @@ export default {
           logged = true;
         }
 
-        return json({
-          city,
-          latitude: lat,
-          longitude: lng,
-          fetched_at: fetchedAt,
-          temperature_c: tempC,
-          apparent_temp_c: apparentC,
-          humidity,
-          wind_speed_kmh: windSpeed,
-          wind_gusts_kmh: windGusts,
-          precipitation_mm: precip,
-          weather_code: wCode,
-          weather_label: wLabel,
-          is_day: Boolean(cur.is_day ?? 1),
-          aqi,
-          aqi_category: aqiCat,
-          pm25: aqiCur.pm2_5 !== undefined ? Number(aqiCur.pm2_5.toFixed(1)) : null,
-          pm10: aqiCur.pm10 !== undefined ? Number(aqiCur.pm10.toFixed(1)) : null,
-          no2: aqiCur.nitrogen_dioxide !== undefined ? Number(aqiCur.nitrogen_dioxide.toFixed(1)) : null,
-          ozone: aqiCur.ozone !== undefined ? Number(aqiCur.ozone.toFixed(1)) : null,
-          uv_index_max:
-            wData.daily?.uv_index_max?.[0] !== undefined
-              ? Number(wData.daily.uv_index_max[0].toFixed(1))
-              : null,
-          today_max_c:
-            wData.daily?.temperature_2m_max?.[0] !== undefined
-              ? Number(wData.daily.temperature_2m_max[0].toFixed(1))
-              : null,
-          today_min_c:
-            wData.daily?.temperature_2m_min?.[0] !== undefined
-              ? Number(wData.daily.temperature_2m_min[0].toFixed(1))
-              : null,
-          tomorrow_max_c:
-            wData.daily?.temperature_2m_max?.[1] !== undefined
-              ? Number(wData.daily.temperature_2m_max[1].toFixed(1))
-              : null,
-          tomorrow_min_c:
-            wData.daily?.temperature_2m_min?.[1] !== undefined
-              ? Number(wData.daily.temperature_2m_min[1].toFixed(1))
-              : null,
-          tomorrow_label: wmoLabel(Number(wData.daily?.weather_code?.[1] ?? wCode)),
-          alert_level: alertLevel,
-          should_vibrate: shouldVibrate,
-          alert_title: alertTitle,
-          alert_reason: alertReason,
-          ground_advisory: groundAdvisory,
-          hourly_forecast: hourlyForecast,
-          logged,
-        });
+        return json(
+          {
+            city,
+            latitude: Math.round(lat * 1000) / 1000,
+            longitude: Math.round(lng * 1000) / 1000,
+            fetched_at: fetchedAt,
+            temperature_c: tempC,
+            apparent_temp_c: apparentC,
+            humidity,
+            wind_speed_kmh: windSpeed,
+            wind_gusts_kmh: windGusts,
+            precipitation_mm: precip,
+            weather_code: wCode,
+            weather_label: wLabel,
+            is_day: Boolean(cur.is_day ?? 1),
+            aqi,
+            aqi_category: aqiCat,
+            pm25: aqiCur.pm2_5 !== undefined ? Number(aqiCur.pm2_5.toFixed(1)) : null,
+            pm10: aqiCur.pm10 !== undefined ? Number(aqiCur.pm10.toFixed(1)) : null,
+            no2: aqiCur.nitrogen_dioxide !== undefined ? Number(aqiCur.nitrogen_dioxide.toFixed(1)) : null,
+            ozone: aqiCur.ozone !== undefined ? Number(aqiCur.ozone.toFixed(1)) : null,
+            uv_index_max:
+              wData.daily?.uv_index_max?.[0] !== undefined
+                ? Number(wData.daily.uv_index_max[0].toFixed(1))
+                : null,
+            today_max_c:
+              wData.daily?.temperature_2m_max?.[0] !== undefined
+                ? Number(wData.daily.temperature_2m_max[0].toFixed(1))
+                : null,
+            today_min_c:
+              wData.daily?.temperature_2m_min?.[0] !== undefined
+                ? Number(wData.daily.temperature_2m_min[0].toFixed(1))
+                : null,
+            tomorrow_max_c:
+              wData.daily?.temperature_2m_max?.[1] !== undefined
+                ? Number(wData.daily.temperature_2m_max[1].toFixed(1))
+                : null,
+            tomorrow_min_c:
+              wData.daily?.temperature_2m_min?.[1] !== undefined
+                ? Number(wData.daily.temperature_2m_min[1].toFixed(1))
+                : null,
+            tomorrow_label: wmoLabel(Number(wData.daily?.weather_code?.[1] ?? wCode)),
+            alert_level: alertLevel,
+            should_vibrate: shouldVibrate,
+            alert_title: alertTitle,
+            alert_reason: alertReason,
+            ground_advisory: groundAdvisory,
+            hourly_forecast: hourlyForecast,
+            logged,
+          },
+          200,
+          shouldLog ? undefined : { 'Cache-Control': 'public, max-age=120' }
+        );
       }
 
       if (request.method === 'GET' && path === '/api/climate/logs') {
-        await env.DB.prepare(
-          `CREATE TABLE IF NOT EXISTS climate_logs (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            owner_id TEXT NOT NULL,
-            city TEXT NOT NULL,
-            latitude REAL NOT NULL,
-            longitude REAL NOT NULL,
-            temperature_c REAL NOT NULL,
-            apparent_temp_c REAL NOT NULL,
-            humidity INTEGER NOT NULL,
-            wind_speed_kmh REAL NOT NULL,
-            weather_label TEXT NOT NULL,
-            aqi INTEGER NOT NULL,
-            aqi_category TEXT NOT NULL,
-            alert_level TEXT NOT NULL,
-            alert_reason TEXT,
-            logged_at TEXT NOT NULL
-          )`
-        ).run();
+        await ensureClimateTable(env.DB);
         const { allowedOwnerIds } = await resolveOwnerIdentifiers(request, env);
-        if (allowedOwnerIds.length === 0) {
-          return json({ items: [] });
-        }
+        if (allowedOwnerIds.length === 0) return json({ items: [] });
+
         const placeholders = allowedOwnerIds.map(() => '?').join(', ');
         const rows = await env.DB.prepare(
           `SELECT id, city, temperature_c, apparent_temp_c, humidity, wind_speed_kmh,
@@ -2019,11 +2336,12 @@ export default {
 
       return json({ error: 'Not found' }, 404);
     } catch (err) {
-      console.error('Worker error:', err);
-      return json(
-        { error: err instanceof Error ? err.message : 'Internal server error' },
-        500
-      );
+      logEvent('error', 'unhandled_worker_error', {
+        path,
+        method: request.method,
+        message: err instanceof Error ? err.message : String(err),
+      });
+      return json({ error: 'Internal server error. Please try again shortly.' }, 500);
     }
   },
 };

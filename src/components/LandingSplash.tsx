@@ -15,20 +15,20 @@ export function LandingSplash({ onFinish }: LandingSplashProps) {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       onFinishRef.current();
-    }, 10000);
+    }, 1200);
     return () => window.clearTimeout(timer);
   }, []);
 
   return (
     <div
-      className="splash-exit pointer-events-none fixed inset-0 z-50 flex flex-col items-center justify-between bg-[#0e1a10] px-6 py-14 text-center"
+      onClick={() => onFinishRef.current()}
+      className="splash-exit fixed inset-0 z-50 flex cursor-pointer flex-col items-center justify-between bg-[#0e1a10] px-6 py-14 text-center"
       role="region"
       aria-label="Welcome to CivicLens"
     >
       <div className="h-4" />
 
       <div className="relative flex flex-col items-center">
-        {/* Telegram-style concentric pulse rings + spring emblem entrance */}
         <div className="relative flex items-center justify-center">
           <div className="splash-ring-outer pointer-events-none absolute h-40 w-40 rounded-3xl border border-[#84b83b]/25" />
           <div className="splash-ring-inner pointer-events-none absolute h-32 w-32 rounded-3xl border border-[#84b83b]/35" />
@@ -45,9 +45,11 @@ export function LandingSplash({ onFinish }: LandingSplashProps) {
         </p>
       </div>
 
-      {/* Subtle 10-second hairline progress indicator (no buttons) */}
-      <div className="w-40 overflow-hidden rounded-sm bg-white/15">
-        <div className="splash-progress h-[2px] bg-[#84b83b]" />
+      <div className="flex flex-col items-center gap-2">
+        <div className="w-40 overflow-hidden rounded-sm bg-white/15">
+          <div className="splash-progress h-[2px] bg-[#84b83b]" />
+        </div>
+        <span className="text-[11px] text-zinc-500">Tap anywhere to skip</span>
       </div>
     </div>
   );

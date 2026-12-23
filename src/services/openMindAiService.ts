@@ -103,9 +103,21 @@ export interface BackendHealth {
   timestamp: string;
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit = {},
+  timeoutMs = 15_000
+): Promise<Response> {
+  const signal =
+    typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function'
+      ? AbortSignal.timeout(timeoutMs)
+      : init.signal;
+  return fetch(url, { ...init, signal });
+}
+
 export async function checkBackendHealth(): Promise<BackendHealth | null> {
   try {
-    const res = await fetch(`${getApiBaseUrl()}/api/health`);
+    const res = await fetchWithTimeout(`${getApiBaseUrl()}/api/health`, {}, 8_000);
     if (!res.ok) return null;
     const data = await parseJsonStrict(res);
     if (typeof data.ok !== 'boolean') return null;
@@ -122,11 +134,15 @@ export async function analyzeCivicPhotoViaBackend(params: {
   language: string;
   citizenNote?: string;
 }): Promise<CivicAnalysisResult> {
-  const res = await fetch(`${getApiBaseUrl()}/api/analyze`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(params),
-  });
+  const res = await fetchWithTimeout(
+    `${getApiBaseUrl()}/api/analyze`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(params),
+    },
+    30_000
+  );
 
   const data = await parseJsonStrict(res);
   if (!res.ok) {
@@ -183,9 +199,11 @@ export async function fetchComplaintsFromBackend(params?: {
   if (params?.q) search.set('q', params.q);
   if (params?.status) search.set('status', params.status);
 
-  const res = await fetch(`${getApiBaseUrl()}/api/complaints?${search.toString()}`, {
-    headers: buildIdentityHeaders(),
-  });
+  const res = await fetchWithTimeout(
+    `${getApiBaseUrl()}/api/complaints?${search.toString()}`,
+    { headers: buildIdentityHeaders() },
+    15_000
+  );
   const data = await parseJsonStrict(res);
   if (!res.ok) {
     throw new Error(

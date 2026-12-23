@@ -6,6 +6,7 @@ import {
   Droplets,
   Flame,
   Home,
+  Layers,
   LayoutGrid,
   Leaf,
   Map as MapIcon,
@@ -15,6 +16,7 @@ import {
   ScanBarcode,
   ShieldAlert,
   Snowflake,
+  Sparkles,
   Sun,
   Thermometer,
   User,
@@ -22,6 +24,8 @@ import {
   Wind,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AiModelsHub } from './components/AiModelsHub';
+import { AiStudioPage } from './components/AiStudioPage';
 import { CivicLensLogo } from './components/CivicLensLogo';
 import { ClimateMonitorModal } from './components/ClimateMonitorModal';
 import { DesktopDashboard } from './components/DesktopDashboard';
@@ -39,7 +43,7 @@ import { MobileReporter } from './components/MobileReporter';
 import { ProductScanner } from './components/ProductScanner';
 import { RewardsHub } from './components/RewardsHub';
 import { ScrollReveal } from './components/ScrollReveal';
-import { loadAuthSession, type AuthSession } from './services/authService';
+import { loadAuthSession, verifySessionOnServer, type AuthSession } from './services/authService';
 import { syncOfflineDrafts } from './services/offlineDraftService';
 import {
   checkBackendHealth,
@@ -63,7 +67,7 @@ import type {
 const SAVED_LOCATION_KEY = 'civiclens_saved_location_v1';
 const THEME_STORAGE_KEY = 'civiclens_theme_v1';
 
-const TOOL_TABS = new Set<AppSection>(['mobile', 'medicine', 'barcode', 'food', 'map', 'child']);
+const TOOL_TABS = new Set<AppSection>(['mobile', 'medicine', 'barcode', 'food', 'map', 'child', 'studio', 'models']);
 
 export function App() {
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
@@ -135,11 +139,20 @@ export function App() {
     if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
       return false;
     }
-    return true;
+    try {
+      return sessionStorage.getItem('civiclens_splash_seen') !== '1';
+    } catch {
+      return false;
+    }
   });
 
   const handleFinishLanding = useCallback(() => {
     setShowLanding(false);
+    try {
+      sessionStorage.setItem('civiclens_splash_seen', '1');
+    } catch {
+      // Ignore
+    }
   }, []);
 
   const refreshRewards = useCallback(() => {
@@ -207,13 +220,22 @@ export function App() {
     let active = true;
     void (async () => {
       try {
-        const health = await checkBackendHealth();
+        const [verifiedSession, complaintsRes] = await Promise.all([
+          verifySessionOnServer(),
+          fetchComplaintsFromBackend({ page: 1, limit: 50 }),
+        ]);
         if (!active) return;
-        if (health?.ok) {
-          await syncOfflineDrafts();
-          const data = await fetchComplaintsFromBackend({ page: 1, limit: 50 });
-          if (active) setReports(data.items || []);
-        }
+        setAuthSession(verifiedSession);
+        setReports(complaintsRes.items || []);
+        void syncOfflineDrafts().then(() => {
+          if (active) {
+            void fetchComplaintsFromBackend({ page: 1, limit: 50 })
+              .then((res) => {
+                if (active) setReports(res.items || []);
+              })
+              .catch(() => {});
+          }
+        });
       } catch {
         // Ignore transient network errors
       }
@@ -353,6 +375,8 @@ export function App() {
             {(
               [
                 { id: 'home', label: 'Home', icon: Home },
+                { id: 'studio', label: 'AI Studio', icon: Sparkles },
+                { id: 'models', label: 'Models', icon: Layers },
                 { id: 'services', label: 'Services', icon: LayoutGrid },
                 { id: 'desktop', label: `Ledger (${reports.length})`, icon: ClipboardList },
                 { id: 'rewards', label: 'Rewards', icon: Award },
@@ -573,6 +597,20 @@ export function App() {
                     tint: 'bg-red-500/15 text-red-400 border-red-400/25',
                   },
                   {
+                    id: 'studio' as AppSection,
+                    title: 'AI Studio & Plugins',
+                    desc: 'Start your next idea, launch any AI module, and add custom web plugins.',
+                    icon: Sparkles,
+                    tint: 'bg-lime-500/15 text-lime-500 border-lime-500/30',
+                  },
+                  {
+                    id: 'models' as AppSection,
+                    title: 'AI Models Directory (60)',
+                    desc: 'Top 10 ranked models each for coding, video, image, reasoning, audio & vision with HF links.',
+                    icon: Layers,
+                    tint: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
+                  },
+                  {
                     id: 'desktop' as AppSection,
                     title: 'Complaint Ledger',
                     desc: `Track ${reports.length} submitted reports and live resolution timelines.`,
@@ -644,6 +682,10 @@ export function App() {
               onOpenLocationModal={() => setShowLocationModal(true)}
               onRewardUpdated={refreshRewards}
             />
+          ) : activeTab === 'studio' ? (
+            <AiStudioPage reportsCount={reports.length} onNavigate={setActiveTab} />
+          ) : activeTab === 'models' ? (
+            <AiModelsHub />
           ) : activeTab === 'rewards' ? (
             <RewardsHub
               rewardState={rewardState}
@@ -664,8 +706,8 @@ export function App() {
                           className="h-12 w-12 rounded-2xl object-cover"
                         />
                       ) : (
-                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-white/10 bg-[#111829]">
-                          <User className="h-6 w-6 text-blue-400" />
+                        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-[var(--cl-line)] bg-[var(--cl-card-2)]">
+                          <User className="h-6 w-6 text-[var(--cl-leaf-strong)]" />
                         </div>
                       )}
                       <div>
